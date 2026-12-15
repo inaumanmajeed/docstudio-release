@@ -7,6 +7,7 @@ export function statsOf(tree) {
         ...tree.body,
         ...(tree.header?.children ?? []),
         ...(tree.footer?.children ?? []),
+        ...(tree.regions ?? []).flatMap((region) => region.children),
     ];
     for (let node = pending.pop(); node !== undefined; node = pending.pop()) {
         nodes += 1;

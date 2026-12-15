@@ -2,7 +2,7 @@ import { type Diagnostic } from '../diagnostics.js';
 import { type Limits } from '../limits.js';
 import type { SectionConfig, Style, TemplateConfig } from '../template/types.js';
 import { type LockSet } from './locks.js';
-import type { ApplicationConfig, ConfigScope, EffectiveConfig } from './types.js';
+import type { ApplicationConfig, ConfigScope, EffectiveConfig, ResolvedStyle } from './types.js';
 export interface ConfigLayers {
     readonly application?: ApplicationConfig | undefined;
     readonly template?: {
@@ -20,6 +20,7 @@ export declare function resolveConfig(layers: ConfigLayers, limits?: Limits): Co
 export interface SectionEntry {
     readonly scope: ConfigScope;
     readonly diagnostics: readonly Diagnostic[];
+    readonly layer?: ResolvedStyle;
 }
 export declare function enterSection(scope: ConfigScope, config: SectionConfig | undefined, pointer: string): SectionEntry;
 export type { LockSet };

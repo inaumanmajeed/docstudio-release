@@ -5,6 +5,7 @@ const MAX_ARRAY_INDEX = 2_147_483_647;
 const PART = /^([^.[\]]*)((?:\[\d+\])*)$/;
 const BRACKET = /\[(\d+)\]/g;
 const DIGITS = /^(?:0|[1-9]\d*)$/;
+const ALIAS_NAME = /^[A-Za-z][A-Za-z0-9_-]{0,63}$/;
 function segmentOf(key) {
     const index = DIGITS.test(key) ? Number(key) : -1;
     return { key, index: index <= MAX_ARRAY_INDEX ? index : -1 };
@@ -38,6 +39,24 @@ function parseSegments(text) {
 function isFailure(value) {
     return !Array.isArray(value);
 }
+function parseAliasPath(rest, parents) {
+    if (parents > 0) {
+        return { code: 'INVALID_PATH', message: 'an alias path cannot follow $parent' };
+    }
+    const body = rest.slice('$as.'.length);
+    const dot = body.indexOf('.');
+    const name = dot === -1 ? body : body.slice(0, dot);
+    if (FORBIDDEN_SEGMENTS.has(name)) {
+        return { code: 'UNSAFE_PATH', message: `forbidden path segment "${name}"` };
+    }
+    if (!ALIAS_NAME.test(name)) {
+        return { code: 'INVALID_PATH', message: 'an alias path is $as.<name> with a valid alias name' };
+    }
+    if (dot === -1)
+        return { base: 'alias', parents: 0, alias: name, segments: [] };
+    const segments = parseSegments(body.slice(dot + 1));
+    return isFailure(segments) ? segments : { base: 'alias', parents: 0, alias: name, segments };
+}
 export function parsePathText(text) {
     if (text.length === 0 || text.length > MAX_PATH_LENGTH) {
         return { code: 'INVALID_PATH', message: 'path length must be between 1 and 256 characters' };
@@ -55,6 +74,14 @@ export function parsePathText(text) {
     }
     if (rest === '' && parents > 0)
         return { base: 'current', parents, segments: [] };
+    if (rest === '$as' || rest.startsWith('$as.'))
+        return parseAliasPath(rest, parents);
+    if (rest === '$item')
+        return { base: 'current', parents, segments: [] };
+    if (rest.startsWith('$item.')) {
+        const segments = parseSegments(rest.slice('$item.'.length));
+        return isFailure(segments) ? segments : { base: 'current', parents, segments };
+    }
     if (rest === '$index')
         return { base: 'index', parents, segments: [] };
     if (rest === '$rows')

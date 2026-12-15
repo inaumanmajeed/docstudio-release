@@ -65,6 +65,13 @@ function lookup(start, segments) {
     }
     return node;
 }
+function lookupAlias(start, node) {
+    for (let scope = start; scope !== undefined; scope = scope.parent) {
+        if (scope.alias === node.alias)
+            return lookup(scope.current, node.segments);
+    }
+    return undefined;
+}
 function evaluatePath(state, node, scope) {
     let target = scope;
     for (let i = 0; i < node.parents && target !== undefined; i += 1)
@@ -89,6 +96,9 @@ function evaluatePath(state, node, scope) {
                 break;
             case 'current':
                 found = lookup(target.current, node.segments);
+                break;
+            case 'alias':
+                found = lookupAlias(target, node);
                 break;
         }
     }

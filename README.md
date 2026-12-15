@@ -89,7 +89,7 @@ The documentation center (UI architecture, user guide, developer docs and a gene
 
 ## Status
 
-Version 0.2.0 adds the built-in designer actions, `renderDocument` and `printHtml`, and removes internal designer exports (see the upgrade guide in the documentation center). The template schema version is 1.0.0. Browser support for the designer is Chromium; Firefox and WebKit are partially tested. See the support policy in the repository.
+Version 0.4.0 adds document fidelity: borders, divider lines, table rules, page regions with show rules and extra running regions, the `fieldList` node, bound `image.src`, styled text runs, `checkbox`, a repeated page watermark, the `icon` node with a host icon registry, and `pageNumber.counterStyle`. The template schema version is 1.1.0, with an identity migration from 1.0.0. Browser support for the designer is Chromium; Firefox and WebKit are partially tested. See the support policy in the repository and the changelog for the full release history.
 
 ## License
 

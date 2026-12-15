@@ -1,3 +1,5 @@
+export type Record2 = Readonly<Record<string, unknown>>;
+export declare function isRecord(value: unknown): value is Record2;
 export declare function formatNumber(value: number): string;
 export declare function finiteWithin(value: unknown, min: number, max: number): number | undefined;
 export declare function length(value: unknown, unit: 'mm' | 'pt', min: number, max: number): string | undefined;

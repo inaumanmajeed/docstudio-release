@@ -82,9 +82,16 @@ export function resolveConfig(layers, limits = DEFAULT_LIMITS) {
     if (background !== undefined)
         page.background = background;
     let locale = application?.locale ?? ENGINE_DEFAULTS.locale;
+    let localePointer = '/application/locale';
     const templateLocale = template?.config?.locale;
-    if (templateLocale !== undefined && takeTemplate(['locale'], '/config/locale'))
+    if (templateLocale !== undefined && takeTemplate(['locale'], '/config/locale')) {
         locale = templateLocale;
+        localePointer = '/config/locale';
+    }
+    if (!isUsableLocale(locale)) {
+        diagnostics.push(createDiagnostic('SCHEMA_VIOLATION', 'warning', `"${locale}" is not a valid language tag; "${ENGINE_DEFAULTS.locale}" is used`, localePointer));
+        locale = ENGINE_DEFAULTS.locale;
+    }
     let missingData = application?.missingData ?? ENGINE_DEFAULTS.missingData;
     const templateMissing = template?.config?.missingData;
     if (templateMissing !== undefined && takeTemplate(['missingData'], '/config/missingData')) {
@@ -128,6 +135,17 @@ export function resolveConfig(layers, limits = DEFAULT_LIMITS) {
         diagnostics: [...diagnostics, ...(hash.ok ? [] : hash.diagnostics)],
     };
 }
+function isUsableLocale(locale) {
+    try {
+        Intl.getCanonicalLocales(locale);
+        return true;
+    }
+    catch (error) {
+        if (error instanceof RangeError)
+            return false;
+        throw error;
+    }
+}
 export function enterSection(scope, config, pointer) {
     if (config === undefined)
         return { scope, diagnostics: [] };
@@ -150,6 +168,7 @@ export function enterSection(scope, config, pointer) {
     }
     const ctx = { tokens, locks: scope.locks, enforceLocks: true, diagnostics };
     let style = scope.style;
+    let resolvedLayer;
     const layer = { ...(config.style ?? {}) };
     if (config.direction !== undefined) {
         if (scope.locks.isLocked(['page', 'direction'])) {
@@ -160,10 +179,12 @@ export function enterSection(scope, config, pointer) {
         }
     }
     if (Object.keys(layer).length > 0) {
-        style = freezeStyle(mergeResolved(style, resolveStyleLayer(layer, ctx, appendPointer(pointer, 'style'))));
+        resolvedLayer = freezeStyle(resolveStyleLayer(layer, ctx, appendPointer(pointer, 'style')));
+        style = freezeStyle(mergeResolved(style, resolvedLayer));
     }
     return {
         scope: Object.freeze({ tokens, style, styles: scope.styles, locks: scope.locks }),
         diagnostics,
+        ...(resolvedLayer === undefined ? {} : { layer: resolvedLayer }),
     };
 }

@@ -1,4 +1,4 @@
-import { compile, } from '../core/index.js';
+import { compile, TEMPLATE_SCHEMA_VERSION, } from '../core/index.js';
 import { render } from '../render/index.js';
 const EMPTY_PAGE = '<!doctype html><html><head><meta charset="utf-8"><title></title></head><body></body></html>';
 export const PREVIEW_INSTANCE = 'preview';
@@ -14,7 +14,7 @@ function previewHost(sampleProps) {
         }
     }
     return {
-        schemaVersion: '1.0.0',
+        schemaVersion: TEMPLATE_SCHEMA_VERSION,
         imports: [{ alias: PREVIEW_INSTANCE, ref: PREVIEW_REF }],
         body: [{ id: PREVIEW_INSTANCE, type: 'component', ref: PREVIEW_REF, props }],
     };

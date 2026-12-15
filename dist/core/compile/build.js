@@ -1,7 +1,9 @@
 import { createItemCursor, enterProps } from '../binding/scopes.js';
 import { enterSection } from '../config/cascade.js';
-import { resolveColorValue } from '../config/styles.js';
+import { mergeInherited, inheritedStyleOf, resolveColorValue } from '../config/styles.js';
+import { renderFieldList } from './field-list.js';
 import { renderTable } from './table.js';
+import { textRuns } from './text-runs.js';
 const NEVER = () => false;
 function baseOf(node, style, id) {
     return {
@@ -42,6 +44,7 @@ function renderNode(env, node, ctx, out) {
                 resolver: frame.resolver,
                 frame: frame.outer,
                 suffix: ctx.suffix,
+                inherited: ctx.inherited,
             };
         renderNodes(env, node.children, inner, out);
         return;
@@ -66,13 +69,17 @@ function renderNode(env, node, ctx, out) {
     const origin = node.origin;
     switch (node.type) {
         case 'text':
-            out.push({ kind: 'text', ...base, runs: textRuns(env, node.content, origin, ctx) });
+            out.push({
+                kind: 'text',
+                ...base,
+                runs: textRuns(env, node.content, `${origin}/content`, ctx, inheritedStyleOf(style)),
+            });
             return;
         case 'image':
             out.push({
                 kind: 'image',
                 ...base,
-                src: node.src,
+                src: env.binder.bindText(env.expression(node.src, `${origin}/src`), ctx.scope).text,
                 ...(node.alt === undefined ? {} : { alt: node.alt }),
                 ...(node.fit === undefined ? {} : { fit: node.fit }),
             });
@@ -84,6 +91,7 @@ function renderNode(env, node, ctx, out) {
                 ...base,
                 ...(node.thickness === undefined ? {} : { thickness: node.thickness }),
                 ...(color === undefined ? {} : { color }),
+                ...(node.line === undefined ? {} : { line: node.line }),
             });
             return;
         }
@@ -106,6 +114,7 @@ function renderNode(env, node, ctx, out) {
                 kind: 'pageNumber',
                 ...base,
                 ...(node.format === undefined ? {} : { format: node.format }),
+                ...(node.counterStyle === undefined ? {} : { counterStyle: node.counterStyle }),
             });
             return;
         case 'qr':
@@ -128,6 +137,30 @@ function renderNode(env, node, ctx, out) {
             const table = renderTable(env, node, ctx, style, id);
             if (table !== undefined)
                 out.push(table);
+            return;
+        }
+        case 'fieldList':
+            out.push(renderFieldList(env, node, ctx, style, id));
+            return;
+        case 'checkbox':
+            out.push({
+                kind: 'checkbox',
+                ...base,
+                checked: env.binder.condition(env.expression(node.checked, `${origin}/checked`), ctx.scope),
+            });
+            return;
+        case 'icon': {
+            const color = colorOf(env, ctx, node.color, `${origin}/color`);
+            out.push({
+                kind: 'icon',
+                ...base,
+                name: node.name,
+                size: node.size ?? 5,
+                strokeWidth: node.strokeWidth ?? 2,
+                mirror: node.mirror ?? 'auto',
+                ...(color === undefined ? {} : { color }),
+                ...(node.alt === undefined ? {} : { alt: node.alt }),
+            });
             return;
         }
         case 'stack':
@@ -169,40 +202,26 @@ function renderNode(env, node, ctx, out) {
 }
 function containerOf(env, children, ctx, base) {
     const rendered = [];
-    renderNodes(env, children, ctx, rendered);
+    renderNodes(env, children, { ...ctx, inherited: inheritedStyleOf(base.style) }, rendered);
     return { ...base, children: rendered };
 }
 function styleOf(env, node, ctx) {
     const conditional = node.styleWhen !== undefined && node.styleWhen.length > 0;
     const resolution = ctx.resolver.resolve(node, node.origin, conditional
         ? (condition, pointer) => env.binder.condition(env.expression(condition, pointer), ctx.scope)
-        : NEVER);
+        : NEVER, ctx.inherited);
     env.forward(resolution.diagnostics);
     return resolution.style;
-}
-function textRuns(env, content, origin, ctx) {
-    const runs = [];
-    content.forEach((segment, index) => {
-        const bound = typeof segment !== 'string';
-        const text = typeof segment === 'string'
-            ? segment
-            : env.binder.bindText(env.expression(segment, `${origin}/content/${String(index)}`), ctx.scope).text;
-        if (text === '')
-            return;
-        const last = runs.at(-1);
-        if (last !== undefined && last.bound === bound) {
-            runs[runs.length - 1] = { text: last.text + text, bound };
-        }
-        else {
-            runs.push({ text, bound });
-        }
-    });
-    return runs;
 }
 function renderSection(env, node, ctx, id, out) {
     const entry = enterSection(ctx.config, node.config, `${node.origin}/config`);
     env.forward(entry.diagnostics);
-    const inner = { ...ctx, config: entry.scope, resolver: env.resolverFor(entry.scope) };
+    const inner = {
+        ...ctx,
+        config: entry.scope,
+        resolver: env.resolverFor(entry.scope),
+        inherited: mergeInherited(ctx.inherited, entry.layer),
+    };
     const style = styleOf(env, node, inner);
     out.push({ kind: 'section', ...containerOf(env, node.children, inner, baseOf(node, style, id)) });
 }
@@ -213,7 +232,7 @@ function renderRepeater(env, node, ctx, out) {
         renderNodes(env, node.empty ?? [], ctx, out);
         return;
     }
-    const cursor = createItemCursor(ctx.scope, rows);
+    const cursor = createItemCursor(ctx.scope, rows, node.as);
     for (let index = 0; index < rows.length; index += 1) {
         const inner = {
             ...ctx,
@@ -241,6 +260,7 @@ function renderComponent(env, node, ctx, base, out) {
         resolver: ctx.resolver,
         frame: { scope: ctx.scope, config: ctx.config, resolver: ctx.resolver, outer: ctx.frame },
         suffix: ctx.suffix,
+        inherited: ctx.inherited,
     };
     out.push({ kind: 'stack', ...containerOf(env, node.children, inner, base) });
 }

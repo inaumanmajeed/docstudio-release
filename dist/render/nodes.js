@@ -1,11 +1,15 @@
 import { imageSource } from './assets.js';
 import { barcodeBars, barcodeSvg, BARCODE_MAX_LENGTH } from './barcode.js';
-import { classAttr, idAttr, isRecord, listOf, prepare, renderRuns, textOf, warn, } from './common.js';
-import { color, length, oneOf, trackValue } from './css-values.js';
+import { classAttr, furniturePageNumberMarker, furnitureTotalPagesMarker, idAttr, isRecord, listOf, prepare, renderRuns, textOf, warn, } from './common.js';
+import { formatCounter } from './counter-style.js';
+import { color, finiteWithin, formatNumber, length, oneOf, trackValue } from './css-values.js';
 import { escapeHtml, escapeText } from './escape.js';
+import { renderFieldList } from './field-list.js';
 import { encodeQr, qrSvg } from './qr.js';
 import { renderTable } from './table.js';
+const COUNTER_STYLES = ['decimal', 'lowerRoman', 'upperRoman', 'lowerAlpha', 'upperAlpha'];
 const MAX_DEPTH = 64;
+const DIVIDER_LINES = ['solid', 'dashed', 'dotted'];
 const ALIGN = {
     start: 'flex-start',
     center: 'center',
@@ -37,6 +41,29 @@ function children(env, node, pointer, kind, depth) {
         html += renderNode(env, child, `${pointer}/children/${String(index)}`, kind, depth + 1);
     });
     return html;
+}
+function checkboxSvg(checked) {
+    const box = '<rect x="1" y="1" width="18" height="18" rx="2" fill="none" stroke="#000" stroke-width="2"/>';
+    const mark = checked
+        ? '<path d="M5 10l4 4 6-8" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>'
+        : '';
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" role="img" aria-label="${checked ? 'checked' : 'unchecked'}">${box}${mark}</svg>`;
+}
+function iconElementSvg(element) {
+    const attrs = Object.entries(element.attrs)
+        .map(([key, value]) => `${key}="${typeof value === 'number' ? formatNumber(value) : escapeHtml(value)}"`)
+        .join(' ');
+    return `<${element.tag} ${attrs}/>`;
+}
+function iconSvg(icon, iconColor, strokeWidth, mirror, alt) {
+    const mode = icon.mode ?? 'stroke';
+    const fill = mode === 'fill' ? iconColor : 'none';
+    const stroke = mode === 'stroke' ? iconColor : 'none';
+    const style = mirror ? ' style="transform:scaleX(-1)"' : '';
+    const viewBox = escapeHtml(icon.viewBox ?? '0 0 24 24');
+    const elements = icon.elements.map(iconElementSvg).join('');
+    const accessible = alt === '' ? ' aria-hidden="true"' : ` role="img" aria-label="${escapeHtml(alt)}"`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}" width="100%" height="100%" fill="${fill}" stroke="${stroke}" stroke-width="${formatNumber(strokeWidth)}" stroke-linecap="round" stroke-linejoin="round"${style}${accessible}>${elements}</svg>`;
 }
 function symbolBox(node, defaultSize, existing) {
     const css = ['display:block'];
@@ -71,18 +98,30 @@ export function renderNode(env, input, pointer, parentKind, depth) {
     const id = idAttr(input);
     switch (kind) {
         case 'text':
-            return `<p ${classAttr(env, 'ds-text', css)}${id}>${renderRuns(listOf(input['runs']))}</p>`;
+            return `<p ${classAttr(env, 'ds-text', css)}${id}>${renderRuns(env, listOf(input['runs']), `${pointer}/runs`)}</p>`;
         case 'image':
             return renderImage(env, input, pointer, css, id);
         case 'divider': {
             const thickness = length(input['thickness'] ?? 0.3, 'mm', 0, 100) ?? '0.3mm';
             const edge = color(input['color']) ?? '#000000';
-            return `<hr ${classAttr(env, 'ds-divider', [...css, 'border:0', `border-top:${thickness} solid ${edge}`, 'margin-inline:0'])}${id}>`;
+            return `<hr ${classAttr(env, 'ds-divider', [...css, 'border:0', `border-top:${thickness} ${oneOf(input['line'], DIVIDER_LINES) ?? 'solid'} ${edge}`, 'margin-inline:0'])}${id}>`;
         }
         case 'shape':
             return renderShape(env, input, css, id);
         case 'pageNumber': {
             const format = textOf(input['format']) === '' ? '{n}' : textOf(input['format']);
+            const counterStyle = oneOf(input['counterStyle'], COUNTER_STYLES) ?? 'decimal';
+            if (env.region !== undefined && env.target === 'pdf' && env.overlay) {
+                const html = format
+                    .split(/(\{n\}|\{total\})/)
+                    .map((part) => part === '{n}'
+                    ? furniturePageNumberMarker(counterStyle)
+                    : part === '{total}'
+                        ? furnitureTotalPagesMarker(counterStyle)
+                        : escapeText(part))
+                    .join('');
+                return `<div ${classAttr(env, 'ds-pagenumber', css)}${id}>${html}</div>`;
+            }
             if (env.region !== undefined && env.target === 'pdf') {
                 const html = format
                     .split(/(\{n\}|\{total\})/)
@@ -95,10 +134,11 @@ export function renderNode(env, input, pointer, parentKind, depth) {
                 return `<div ${classAttr(env, 'ds-pagenumber', css)}${id}>${html}</div>`;
             }
             if (env.region !== undefined && env.target === 'print') {
-                env.pageNumbers.push(format);
+                env.pageNumbers.push({ format, counterStyle });
                 return '';
             }
-            return `<div ${classAttr(env, 'ds-pagenumber', css)}${id}>${escapeText(format.replaceAll('{n}', '1').replaceAll('{total}', '1'))}</div>`;
+            const one = formatCounter(1, counterStyle);
+            return `<div ${classAttr(env, 'ds-pagenumber', css)}${id}>${escapeText(format.replaceAll('{n}', one).replaceAll('{total}', one))}</div>`;
         }
         case 'qr': {
             const value = textOf(input['value']);
@@ -152,6 +192,27 @@ export function renderNode(env, input, pointer, parentKind, depth) {
             return `<section ${classAttr(env, 'ds-section', css)}${id}>${children(env, input, pointer, 'section', depth)}</section>`;
         case 'table':
             return renderTable(env, input, pointer, css, id);
+        case 'fieldList':
+            return renderFieldList(env, input, pointer, css, id);
+        case 'checkbox':
+            return `<div ${classAttr(env, 'ds-checkbox', [...css, ...symbolBox(input, '5mm', css)])}${id}>${checkboxSvg(input['checked'] === true)}</div>`;
+        case 'icon': {
+            const name = textOf(input['name']);
+            const icon = env.icons?.get(name);
+            if (icon === undefined) {
+                warn(env, 'ICON_NOT_FOUND', `icon "${name}" was not found`, `${pointer}/name`);
+                return '';
+            }
+            const iconColor = color(input['color']) ?? 'currentColor';
+            const strokeWidth = finiteWithin(input['strokeWidth'], 0, 100) ?? 2;
+            const mirrorSetting = oneOf(input['mirror'], ['auto', 'never']) ?? 'auto';
+            const nodeStyle = input['style'];
+            const rtl = isRecord(nodeStyle) && nodeStyle['direction'] === 'rtl';
+            const mirror = mirrorSetting === 'auto' && icon.directional === true && rtl;
+            const alt = textOf(input['alt']);
+            const svg = iconSvg(icon, iconColor, strokeWidth, mirror, alt);
+            return `<div ${classAttr(env, 'ds-icon', [...css, ...symbolBox(input, '5mm', css)])}${id}>${svg}</div>`;
+        }
         default:
             warn(env, 'INVALID_RDT', 'a node of an unknown kind was skipped', pointer);
             return '';

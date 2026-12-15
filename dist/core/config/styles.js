@@ -80,6 +80,27 @@ function permitted(ctx, base, key, sub) {
 function finiteNumber(value) {
     return value !== undefined && Number.isFinite(value) ? value : undefined;
 }
+const BORDER_SIDES = ['top', 'end', 'bottom', 'start'];
+export function resolveBorderLine(value, ctx, pointer) {
+    const line = borderLineAt(value, ctx, pointer, () => true);
+    return Object.keys(line).length > 0 ? line : undefined;
+}
+function borderLineAt(value, ctx, pointer, allowed) {
+    const line = {};
+    if (value.width !== undefined && allowed('width')) {
+        const width = finiteNumber(value.width);
+        if (width !== undefined)
+            line.width = width;
+    }
+    if (value.color !== undefined && allowed('color')) {
+        const color = colorAt(value.color, ctx, pointer, 'color');
+        if (color !== undefined)
+            line.color = color;
+    }
+    if (value.style !== undefined && allowed('style'))
+        line.style = value.style;
+    return line;
+}
 export function resolveStyleLayer(layer, ctx, pointer) {
     const out = {};
     const allowed = (key) => permitted(ctx, pointer, key);
@@ -134,32 +155,24 @@ export function resolveStyleLayer(layer, ctx, pointer) {
             reject(ctx, 'INVALID_STYLE_VALUE', 'margin must be one to four numbers', pointer, 'margin');
     }
     if (layer.border !== undefined && allowed('border')) {
-        const border = {};
         const borderPointer = pointerOf(pointer, 'border');
         const sub = (key) => permitted(ctx, pointer, 'border', key);
-        if (layer.border.width !== undefined && sub('width')) {
-            const value = finiteNumber(layer.border.width);
-            if (value !== undefined)
-                border.width = value;
-        }
-        if (layer.border.color !== undefined && sub('color')) {
-            const value = colorAt(layer.border.color, ctx, borderPointer, 'color');
-            if (value !== undefined)
-                border.color = value;
-        }
-        if (layer.border.style !== undefined && sub('style'))
-            border.style = layer.border.style;
+        const border = borderLineAt(layer.border, ctx, borderPointer, sub);
         if (layer.border.radius !== undefined && sub('radius')) {
             const value = finiteNumber(layer.border.radius);
             if (value !== undefined)
                 border.radius = value;
         }
-        if (border.width !== undefined ||
-            border.color !== undefined ||
-            border.style !== undefined ||
-            border.radius !== undefined) {
-            out.border = border;
+        for (const side of BORDER_SIDES) {
+            const value = layer.border[side];
+            if (value === undefined || !sub(side))
+                continue;
+            const resolved = borderLineAt(value, ctx, pointerOf(borderPointer, side), () => true);
+            if (Object.keys(resolved).length > 0)
+                border[side] = resolved;
         }
+        if (Object.keys(border).length > 0)
+            out.border = border;
     }
     if (layer.opacity !== undefined && allowed('opacity')) {
         const value = finiteNumber(layer.opacity);
@@ -180,7 +193,14 @@ export function resolveStyleLayer(layer, ctx, pointer) {
 export function mergeResolved(base, overlay) {
     const merged = { ...base, ...overlay };
     if (base.border !== undefined && overlay.border !== undefined) {
-        merged.border = { ...base.border, ...overlay.border };
+        const border = { ...base.border, ...overlay.border };
+        for (const side of BORDER_SIDES) {
+            const under = base.border[side];
+            const over = overlay.border[side];
+            if (under !== undefined && over !== undefined)
+                border[side] = { ...under, ...over };
+        }
+        merged.border = border;
     }
     return merged;
 }
@@ -189,14 +209,64 @@ export function freezeStyle(style) {
         Object.freeze(style.padding);
     if (style.margin !== undefined)
         Object.freeze(style.margin);
-    if (style.border !== undefined)
+    if (style.border !== undefined) {
+        for (const side of BORDER_SIDES)
+            Object.freeze(style.border[side]);
         Object.freeze(style.border);
+    }
     return Object.freeze(style);
+}
+const INHERITED_KEYS = [
+    'fontSize',
+    'fontWeight',
+    'fontStyle',
+    'fontFamily',
+    'color',
+    'textAlign',
+    'lineHeight',
+    'letterSpacing',
+    'direction',
+    'whiteSpace',
+    'overflowWrap',
+    'textDecoration',
+];
+const inheritedByStyle = new WeakMap();
+export function inheritedStyleOf(style) {
+    const known = inheritedByStyle.get(style);
+    if (known !== undefined)
+        return known;
+    const picked = {};
+    for (const key of INHERITED_KEYS) {
+        const value = style[key];
+        if (value !== undefined)
+            Object.assign(picked, { [key]: value });
+    }
+    const result = Object.freeze(picked);
+    inheritedByStyle.set(style, result);
+    return result;
+}
+export function mergeInherited(outer, layer) {
+    if (layer === undefined)
+        return outer;
+    const added = inheritedStyleOf(layer);
+    if (Object.keys(added).length === 0)
+        return outer;
+    return outer === undefined ? added : Object.freeze({ ...outer, ...added });
 }
 const NO_DIAGNOSTICS = Object.freeze([]);
 export function createStyleResolver(scope) {
-    const byNode = new WeakMap();
-    const byReference = new Map();
+    const noBase = { byNode: new WeakMap(), byReference: new Map() };
+    const perBase = new WeakMap();
+    const cachesFor = (inherited) => {
+        if (inherited === undefined)
+            return noBase;
+        let caches = perBase.get(inherited);
+        if (caches === undefined) {
+            caches = { byNode: new WeakMap(), byReference: new Map() };
+            perBase.set(inherited, caches);
+        }
+        return caches;
+    };
     const named = new Map();
     const reported = new Set();
     const resolveNamed = (name) => {
@@ -216,7 +286,8 @@ export function createStyleResolver(scope) {
     };
     const quiet = (style) => ({ style, diagnostics: NO_DIAGNOSTICS });
     return {
-        resolve(node, pointer, evaluate) {
+        resolve(node, pointer, evaluate, inherited) {
+            const { byNode, byReference } = cachesFor(inherited);
             const hasConditions = node.styleWhen !== undefined && node.styleWhen.length > 0;
             const reference = !hasConditions && node.style === undefined ? node.styleRef : undefined;
             if (!hasConditions) {
@@ -232,7 +303,7 @@ export function createStyleResolver(scope) {
                 }
             }
             const diagnostics = [];
-            let style = scope.style;
+            let style = inherited === undefined ? scope.style : mergeResolved(scope.style, inherited);
             let missingReference = false;
             if (node.styleRef !== undefined) {
                 const resolution = resolveNamed(node.styleRef);

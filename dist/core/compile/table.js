@@ -1,4 +1,5 @@
 import { createItemCursor } from '../binding/scopes.js';
+import { inheritedStyleOf, resolveBorderLine } from '../config/styles.js';
 const NEVER = () => false;
 function visibleColumns(env, node, tableScope) {
     const result = [];
@@ -23,8 +24,32 @@ function fitFooterRow(cells, available) {
     }
     return fitted;
 }
+const RULE_KEYS = ['rows', 'columns', 'outer', 'header', 'footer'];
+function ruledBorders(env, node, ctx) {
+    if (node.rules === undefined)
+        return undefined;
+    const diagnostics = [];
+    const styleContext = {
+        tokens: ctx.config.tokens,
+        locks: ctx.config.locks,
+        enforceLocks: true,
+        diagnostics,
+    };
+    const rules = {};
+    for (const key of RULE_KEYS) {
+        const value = node.rules[key];
+        const line = value === undefined
+            ? undefined
+            : resolveBorderLine(value, styleContext, `${node.origin}/rules/${key}`);
+        if (line !== undefined)
+            rules[key] = line;
+    }
+    env.forward(diagnostics);
+    return rules;
+}
 export function renderTable(env, node, ctx, style, id) {
     const origin = node.origin;
+    const inherited = inheritedStyleOf(style);
     const rows = node.source === undefined
         ? []
         : env.binder.bindCollection(env.expression(node.source, `${origin}/source`), ctx.scope).items;
@@ -39,6 +64,7 @@ export function renderTable(env, node, ctx, style, id) {
         index: ctx.scope.index,
         rows,
         props: ctx.scope.props,
+        alias: ctx.scope.alias,
     };
     const visible = visibleColumns(env, node, tableScope);
     const staticCells = staticRows.reduce((total, row) => total + row.cells.length, 0);
@@ -46,11 +72,11 @@ export function renderTable(env, node, ctx, style, id) {
         return undefined;
     }
     const columns = visible.map(({ index, column }) => {
-        const resolved = ctx.resolver.resolve({ style: column.style }, `${origin}/columns/${String(index)}`, NEVER);
+        const resolved = ctx.resolver.resolve({ style: column.style }, `${origin}/columns/${String(index)}`, NEVER, inherited);
         env.forward(resolved.diagnostics);
         const header = column.headerStyle === undefined
             ? undefined
-            : ctx.resolver.resolve({ style: column.headerStyle }, `${origin}/columns/${String(index)}/headerStyle`, NEVER);
+            : ctx.resolver.resolve({ style: column.headerStyle }, `${origin}/columns/${String(index)}/headerStyle`, NEVER, inherited);
         if (header !== undefined)
             env.forward(header.diagnostics);
         return {
@@ -64,14 +90,14 @@ export function renderTable(env, node, ctx, style, id) {
     });
     const headerStyle = node.headerStyle === undefined
         ? undefined
-        : ctx.resolver.resolve({ style: node.headerStyle }, `${origin}/headerStyle`, NEVER);
+        : ctx.resolver.resolve({ style: node.headerStyle }, `${origin}/headerStyle`, NEVER, inherited);
     if (headerStyle !== undefined)
         env.forward(headerStyle.diagnostics);
     const staticCell = (cell, pointer, scope) => {
         const span = cell.span ?? 1;
         const style = cell.style === undefined
             ? undefined
-            : ctx.resolver.resolve({ style: cell.style }, `${pointer}/style`, NEVER);
+            : ctx.resolver.resolve({ style: cell.style }, `${pointer}/style`, NEVER, inherited);
         if (style !== undefined)
             env.forward(style.diagnostics);
         const extras = {
@@ -88,7 +114,7 @@ export function renderTable(env, node, ctx, style, id) {
     const staticRow = (row, pointer) => {
         const style = row.style === undefined
             ? undefined
-            : ctx.resolver.resolve({ style: row.style }, `${pointer}/style`, NEVER);
+            : ctx.resolver.resolve({ style: row.style }, `${pointer}/style`, NEVER, inherited);
         if (style !== undefined)
             env.forward(style.diagnostics);
         return {
@@ -114,6 +140,7 @@ export function renderTable(env, node, ctx, style, id) {
         bodyRows.push({ cells });
     }
     const footer = (node.footer ?? []).map((row, rowIndex) => staticRow(row, `${origin}/footer/${String(rowIndex)}`));
+    const rules = ruledBorders(env, node, ctx);
     const emptyText = !hasContent && node.emptyState?.mode === 'message' ? (node.emptyState.text ?? '') : undefined;
     return {
         kind: 'table',
@@ -132,5 +159,6 @@ export function renderTable(env, node, ctx, style, id) {
         zebra: node.zebra ?? false,
         rowBreak: node.rowBreak ?? 'avoid',
         ...(emptyText === undefined ? {} : { emptyText }),
+        ...(rules === undefined ? {} : { rules }),
     };
 }

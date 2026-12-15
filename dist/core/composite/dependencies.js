@@ -27,6 +27,7 @@ export function extractDependencies(template, registry = createDefaultRegistry()
         ...template.body,
         ...(template.page?.header?.children ?? []),
         ...(template.page?.footer?.children ?? []),
+        ...(template.page?.regions ?? []).flatMap((region) => region.children),
     ];
     for (let node = pending.pop(); node !== undefined; node = pending.pop()) {
         if (node.type === 'component') {

@@ -55,29 +55,28 @@ function pathNodeOf(expr) {
     const root = parsed.expression?.root;
     return root !== undefined && root.kind === 'path' ? root : undefined;
 }
+function baseSchemaOf(node, scope) {
+    switch (node.base) {
+        case 'root':
+            return scope.root;
+        case 'current':
+            return node.parents === 0 ? scope.current : scope.parents[node.parents - 1];
+        case 'rows':
+            return scope.rows;
+        case 'props':
+            return scope.props;
+        case 'alias':
+            return node.alias === undefined ? undefined : scope.aliases.get(node.alias);
+        case 'index':
+        case 'count':
+            return undefined;
+    }
+}
 function schemaOfExpression(expr, scope) {
     const node = pathNodeOf(expr);
     if (node === undefined)
         return undefined;
-    let base;
-    switch (node.base) {
-        case 'root':
-            base = scope.root;
-            break;
-        case 'current':
-            base = node.parents === 0 ? scope.current : scope.parents[node.parents - 1];
-            break;
-        case 'rows':
-            base = scope.rows;
-            break;
-        case 'props':
-            base = scope.props;
-            break;
-        case 'index':
-        case 'count':
-            base = undefined;
-            break;
-    }
+    const base = baseSchemaOf(node, scope);
     if (base === undefined)
         return undefined;
     const resolution = resolveSegments(base, node.segments);
@@ -96,13 +95,14 @@ export function ofScope(scope, source) {
             parents: [scope.schema.current, ...scope.schema.parents],
             rows: scope.schema.rows,
             props: scope.schema.props,
+            aliases: scope.schema.aliases,
         },
         data: undefined,
         depth: scope.depth + 1,
         hasRows: scope.hasRows,
     };
 }
-function enter(scope, source, site) {
+function enter(scope, source, site, alias) {
     const rowsSchema = schemaOfExpression(source, scope.schema) ?? ARRAY_SCHEMA;
     const parsed = parseExpression(source);
     let rows;
@@ -120,6 +120,9 @@ function enter(scope, source, site) {
             parents: [scope.schema.current, ...scope.schema.parents],
             rows: rowsSchema,
             props: scope.schema.props,
+            aliases: alias === undefined
+                ? scope.schema.aliases
+                : new Map(scope.schema.aliases).set(alias, itemSchema(rowsSchema)),
         };
     if (site === 'rows') {
         return {
@@ -133,7 +136,7 @@ function enter(scope, source, site) {
         schema,
         data: scope.data === undefined || rows === undefined || first === undefined
             ? undefined
-            : enterItem(scope.data, first, 0, rows),
+            : enterItem(scope.data, first, 0, rows, alias),
         depth: scope.depth + 1,
         hasRows: true,
     };
@@ -160,6 +163,7 @@ export function scopeFor(context, index, id, site = 'node') {
             parents: [],
             rows: undefined,
             props: context.propsSchema,
+            aliases: new Map(),
         },
         data: rootScope(context.sample, context.props),
         depth: 0,
@@ -168,7 +172,8 @@ export function scopeFor(context, index, id, site = 'node') {
     for (const ownerId of chain.reverse()) {
         const owner = index.entries.get(ownerId);
         const source = owner?.node['source'];
-        scope = enter(scope, isExpr(source) ? source : null, 'row');
+        const alias = owner?.node['as'];
+        scope = enter(scope, isExpr(source) ? source : null, 'row', typeof alias === 'string' ? alias : undefined);
     }
     if (site !== 'node') {
         const own = index.entries.get(id);
@@ -210,17 +215,21 @@ export function pathChoices(scope) {
         });
     }
     add('$props.', scope.schema.props, 'special');
+    const special = (path, schema, fallback) => {
+        const type = schema === undefined ? fallback : typeOfSchema(schema);
+        choices.push({ path, type, group: 'special' });
+    };
+    for (const [name, aliasSchema] of scope.schema.aliases) {
+        special(`$as.${name}`, aliasSchema, 'unknown');
+        add(`$as.${name}.`, aliasSchema, 'special');
+    }
     if (scope.depth > 0) {
         choices.push({ path: '$index', type: 'number', group: 'special' });
         choices.push({ path: '$count', type: 'number', group: 'special' });
+        special('$item', scope.schema.current, 'unknown');
     }
-    if (scope.hasRows) {
-        choices.push({
-            path: '$rows',
-            type: scope.schema.rows === undefined ? 'array' : typeOfSchema(scope.schema.rows),
-            group: 'special',
-        });
-    }
+    if (scope.hasRows)
+        special('$rows', scope.schema.rows, 'array');
     return choices;
 }
 export function filterChoices(choices, query, limit = 50) {
@@ -234,25 +243,7 @@ export function unknownPathIn(expr, scope) {
     const node = pathNodeOf(expr);
     if (node === undefined)
         return false;
-    let base;
-    switch (node.base) {
-        case 'root':
-            base = scope.schema.root;
-            break;
-        case 'current':
-            base = node.parents === 0 ? scope.schema.current : scope.schema.parents[node.parents - 1];
-            break;
-        case 'rows':
-            base = scope.schema.rows;
-            break;
-        case 'props':
-            base = scope.schema.props;
-            break;
-        case 'index':
-        case 'count':
-            base = undefined;
-            break;
-    }
+    const base = baseSchemaOf(node, scope.schema);
     if (base === undefined)
         return false;
     return resolveSegments(base, node.segments).step.kind === 'missing';

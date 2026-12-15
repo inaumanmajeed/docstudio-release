@@ -5,11 +5,12 @@ export interface ScopeContext {
     readonly index: boolean;
     readonly rows: boolean;
     readonly props: boolean;
+    readonly aliases: ReadonlySet<string>;
 }
 export interface ExpressionCheck {
     readonly limits: Limits;
     readonly collector: DiagnosticCollector;
     readonly knownFormatters: ReadonlySet<string> | undefined;
 }
-export declare function deeper(context: ScopeContext): ScopeContext;
+export declare function deeper(context: ScopeContext, alias?: string): ScopeContext;
 export declare function checkExpression(check: ExpressionCheck, input: unknown, pointer: string, context: ScopeContext): void;

@@ -2,6 +2,7 @@ import { createCollector, createDiagnostic } from '../diagnostics.js';
 import { parseExpression } from '../expr/parse.js';
 import { DEFAULT_LIMITS } from '../limits.js';
 import { appendPointer } from '../pointer.js';
+import { exprOfSegment, exprPointerOfSegment } from '../template/text-segment.js';
 import { closestName, isKnown, itemsOf, resolveSegments, schemaTypes, } from './schema.js';
 const UNKNOWN = { kind: 'unknown' };
 const ARRAY_OF_UNKNOWN = { type: 'array' };
@@ -13,6 +14,8 @@ function baseSchema(node, context) {
             return node.parents === 0 ? context.current : context.parents[node.parents - 1];
         case 'rows':
             return context.rows;
+        case 'alias':
+            return node.alias === undefined ? undefined : context.aliases.get(node.alias);
         case 'props':
         case 'index':
         case 'count':
@@ -81,6 +84,7 @@ export function checkBindings(template, schema, options = {}) {
                         current: item,
                         parents: [next.context.current, ...next.context.parents],
                         rows: next.context.rows,
+                        aliases: next.context.aliases,
                     },
                     top: false,
                 });
@@ -101,13 +105,15 @@ export function checkBindings(template, schema, options = {}) {
             warn('BINDING_TYPE', `"${node.source}" holds ${describe(types)}, not a list`, node.pointer);
         }
     };
-    const itemContext = (context, source) => {
+    const itemContext = (context, source, alias) => {
         const rows = source.kind === 'schema' ? source.schema : ARRAY_OF_UNKNOWN;
+        const current = itemsOf(rows);
         return {
             root: context.root,
-            current: itemsOf(rows),
+            current,
             parents: [context.current, ...context.parents],
             rows,
+            aliases: alias === undefined ? context.aliases : new Map(context.aliases).set(alias, current),
         };
     };
     const rootContext = {
@@ -115,6 +121,7 @@ export function checkBindings(template, schema, options = {}) {
         current: schema,
         parents: [],
         rows: undefined,
+        aliases: new Map(),
     };
     const pending = [];
     const pushAll = (nodes, pointer, context) => {
@@ -126,6 +133,10 @@ export function checkBindings(template, schema, options = {}) {
     };
     pushAll(template.page?.footer?.children ?? [], '/page/footer/children', rootContext);
     pushAll(template.page?.header?.children ?? [], '/page/header/children', rootContext);
+    (template.page?.watermark?.text ?? []).forEach((segment, index) => {
+        const itemPointer = appendPointer('/page/watermark/text', index);
+        checkExpression(exprOfSegment(segment), exprPointerOfSegment(segment, itemPointer), rootContext, 'text');
+    });
     pushAll(template.body, '/body', rootContext);
     for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
         const { node, pointer, context } = next;
@@ -138,7 +149,8 @@ export function checkBindings(template, schema, options = {}) {
         switch (node.type) {
             case 'text':
                 node.content.forEach((segment, index) => {
-                    checkExpression(segment, appendPointer(at('content'), index), context, 'text');
+                    const itemPointer = appendPointer(at('content'), index);
+                    checkExpression(exprOfSegment(segment), exprPointerOfSegment(segment, itemPointer), context, 'text');
                 });
                 break;
             case 'qr':
@@ -147,7 +159,7 @@ export function checkBindings(template, schema, options = {}) {
                 break;
             case 'repeater': {
                 const source = checkExpression(node.source, at('source'), context, 'collection');
-                pushAll(node.children, at('children'), itemContext(context, source));
+                pushAll(node.children, at('children'), itemContext(context, source, node.as));
                 pushAll(node.empty ?? [], at('empty'), context);
                 break;
             }
@@ -193,10 +205,26 @@ export function checkBindings(template, schema, options = {}) {
                     pushAll(children, appendPointer(at('slots'), slot), context);
                 }
                 break;
+            case 'fieldList':
+                node.items.forEach((item, index) => {
+                    const itemPointer = appendPointer(at('items'), index);
+                    item.label.forEach((segment, segmentIndex) => {
+                        const labelPointer = appendPointer(appendPointer(itemPointer, 'label'), segmentIndex);
+                        checkExpression(exprOfSegment(segment), exprPointerOfSegment(segment, labelPointer), context, 'text');
+                    });
+                    checkExpression(item.value, appendPointer(itemPointer, 'value'), context, 'text');
+                });
+                break;
             case 'image':
+                checkExpression(node.src, at('src'), context, 'text');
+                break;
+            case 'checkbox':
+                checkExpression(node.checked, at('checked'), context, 'none');
+                break;
             case 'divider':
             case 'shape':
             case 'pageNumber':
+            case 'icon':
             case 'slot':
                 break;
         }

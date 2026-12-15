@@ -15,3 +15,11 @@ export interface FontRegistry {
 export declare const MAX_FONT_BYTES: number;
 export declare function createFontRegistry(): FontRegistry;
 export declare function fontFaceCss(registry: FontRegistry | undefined, families: ReadonlySet<string>): string;
+export interface FontPreload {
+    readonly family: string;
+    readonly weight: number;
+    readonly style: 'normal' | 'italic';
+    readonly sample: string;
+}
+export declare function sampleCharacter(unicodeRange: string | undefined): string;
+export declare function preloadFaces(registry: FontRegistry | undefined, families: ReadonlySet<string>): readonly FontPreload[];

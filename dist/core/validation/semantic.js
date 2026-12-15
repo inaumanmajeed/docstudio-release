@@ -2,7 +2,10 @@ import { createCollector, createDiagnostic } from '../diagnostics.js';
 import { createDefaultRegistry } from '../registry/builtins.js';
 import { DEFAULT_LIMITS } from '../limits.js';
 import { appendPointer } from '../pointer.js';
+import { PATTERNS } from '../template/schema.js';
+import { exprOfSegment, exprPointerOfSegment } from '../template/text-segment.js';
 import { checkExpression, deeper, } from './semantic-expressions.js';
+const ASSET_REFERENCE = new RegExp(PATTERNS.assetReference);
 export function validateTemplateSemantics(template, options = {}) {
     const limits = options.limits ?? DEFAULT_LIMITS;
     const registry = options.registry ?? createDefaultRegistry();
@@ -14,6 +17,7 @@ export function validateTemplateSemantics(template, options = {}) {
         index: false,
         rows: false,
         props: options.allowProps === true,
+        aliases: new Set(),
     };
     const firstSeen = new Map();
     const importedRefs = new Set();
@@ -51,6 +55,25 @@ export function validateTemplateSemantics(template, options = {}) {
             pushAll(region.children, appendPointer(appendPointer('/page', name), 'children'), top, 'page');
         }
     }
+    const regionIds = new Map();
+    (template.page?.regions ?? []).forEach((entry, index) => {
+        const pointer = appendPointer('/page/regions', index);
+        const earlier = regionIds.get(entry.id);
+        if (earlier !== undefined) {
+            addError('DUPLICATE_ID', `page region id "${entry.id}" is already used at ${earlier}`, appendPointer(pointer, 'id'));
+        }
+        else {
+            regionIds.set(entry.id, pointer);
+        }
+        pushAll(entry.children, appendPointer(pointer, 'children'), top, 'page');
+    });
+    const watermark = template.page?.watermark;
+    if (watermark !== undefined) {
+        watermark.text.forEach((segment, index) => {
+            const itemPointer = appendPointer('/page/watermark/text', index);
+            checkExpression(check, exprOfSegment(segment), exprPointerOfSegment(segment, itemPointer), top);
+        });
+    }
     pushAll(template.body, '/body', top, 'body');
     while (stack.length > 0) {
         const next = stack.pop();
@@ -82,7 +105,8 @@ export function validateTemplateSemantics(template, options = {}) {
         switch (node.type) {
             case 'text':
                 node.content.forEach((segment, index) => {
-                    checkExpression(check, segment, appendPointer(appendPointer(pointer, 'content'), index), context);
+                    const itemPointer = appendPointer(appendPointer(pointer, 'content'), index);
+                    checkExpression(check, exprOfSegment(segment), exprPointerOfSegment(segment, itemPointer), context);
                 });
                 break;
             case 'stack':
@@ -96,7 +120,7 @@ export function validateTemplateSemantics(template, options = {}) {
                 break;
             case 'repeater':
                 checkExpression(check, node.source, appendPointer(pointer, 'source'), context);
-                pushAll(node.children, appendPointer(pointer, 'children'), deeper(context), 'repeater');
+                pushAll(node.children, appendPointer(pointer, 'children'), deeper(context, node.as), 'repeater');
                 pushAll(node.empty ?? [], appendPointer(pointer, 'empty'), context, 'repeater');
                 break;
             case 'table':
@@ -109,6 +133,12 @@ export function validateTemplateSemantics(template, options = {}) {
             case 'barcode':
                 checkExpression(check, node.value, appendPointer(pointer, 'value'), context);
                 break;
+            case 'fieldList':
+                checkFieldList(node, pointer, context, check, addError);
+                break;
+            case 'checkbox':
+                checkExpression(check, node.checked, appendPointer(pointer, 'checked'), context);
+                break;
             case 'component':
                 usedRefs.add(node.ref);
                 if (!importedRefs.has(node.ref)) {
@@ -119,9 +149,17 @@ export function validateTemplateSemantics(template, options = {}) {
                 }
                 break;
             case 'image':
+                checkExpression(check, node.src, appendPointer(pointer, 'src'), context);
+                if (typeof node.src !== 'object' || node.src === null) {
+                    if (typeof node.src !== 'string' || !ASSET_REFERENCE.test(node.src)) {
+                        addError('ASSET_REJECTED', 'the image source is not an asset identifier or an https address', appendPointer(pointer, 'src'));
+                    }
+                }
+                break;
             case 'divider':
             case 'shape':
             case 'pageNumber':
+            case 'icon':
                 break;
             case 'slot':
                 if (options.allowSlots !== true) {
@@ -184,4 +222,21 @@ function checkTable(node, pointer, context, check, addError) {
     };
     checkStaticRows('rows', node.rows ?? []);
     checkStaticRows('footer', node.footer ?? []);
+}
+function checkFieldList(node, pointer, context, check, addError) {
+    const itemsPointer = appendPointer(pointer, 'items');
+    const seen = new Map();
+    node.items.forEach((item, index) => {
+        const at = appendPointer(itemsPointer, index);
+        const first = seen.get(item.id);
+        if (first === undefined)
+            seen.set(item.id, index);
+        else
+            addError('DUPLICATE_ID', `field list item id "${item.id}" repeats item ${String(first)}`, appendPointer(at, 'id'));
+        item.label.forEach((segment, segmentIndex) => {
+            const itemPointer = appendPointer(appendPointer(at, 'label'), segmentIndex);
+            checkExpression(check, exprOfSegment(segment), exprPointerOfSegment(segment, itemPointer), context);
+        });
+        checkExpression(check, item.value, appendPointer(at, 'value'), context);
+    });
 }

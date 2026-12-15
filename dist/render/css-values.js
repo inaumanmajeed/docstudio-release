@@ -10,6 +10,9 @@ const GENERIC_FAMILIES = new Set([
     'fantasy',
     'system-ui',
 ]);
+export function isRecord(value) {
+    return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
 export function formatNumber(value) {
     const rounded = Math.round(value * 1000) / 1000;
     return Object.is(rounded, -0) ? '0' : String(rounded);

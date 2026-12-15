@@ -41,3 +41,4 @@ export { inferDataSchema, mergeSchemas } from './schema-assist/infer.js';
 export { listBindingPaths, resolveSchemaPath } from './schema-assist/paths.js';
 export { checkBindings } from './schema-assist/bindings.js';
 export { isRdt } from './rdt/guard.js';
+export { marginsByKind, marginsForKind, matchesRegionShow, PAGE_KINDS, resolveRegionsForPage, tooTallKinds, } from './rdt/regions.js';

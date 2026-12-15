@@ -64,7 +64,9 @@ export function expandComponents(template, options) {
             report('COMPONENT_INVALID', 'error', `component "${ref}" is invalid: ${first?.message ?? 'unknown problem'} at ${first?.path ?? ''}`, path);
             return undefined;
         }
-        if (template.page?.header !== undefined || template.page?.footer !== undefined) {
+        if (template.page?.header !== undefined ||
+            template.page?.footer !== undefined ||
+            (template.page?.regions?.length ?? 0) > 0) {
             report('COMPONENT_INVALID', 'warning', `component "${ref}" page furniture is ignored`, path);
         }
         const hash = hashValue(migrated.template, limits);
@@ -105,6 +107,9 @@ export function expandComponents(template, options) {
             case 'pageNumber':
             case 'qr':
             case 'barcode':
+            case 'fieldList':
+            case 'checkbox':
+            case 'icon':
                 return [{ ...node, id, origin }];
             case 'stack':
             case 'row':
@@ -179,9 +184,20 @@ export function expandComponents(template, options) {
         : { height: value.height, children: expandList(value.children, pointer, root) };
     const header = region(template.page?.header, '/page/header/children');
     const footer = region(template.page?.footer, '/page/footer/children');
+    const regions = (template.page?.regions ?? []).map((entry, index) => {
+        const pointer = appendPointer(appendPointer('/page/regions', index), 'children');
+        return {
+            id: entry.id,
+            slot: entry.slot,
+            show: entry.show ?? 'all',
+            height: entry.height,
+            gap: entry.gap ?? 0,
+            children: expandList(entry.children, pointer, root),
+        };
+    });
     const body = expandList(template.body, '/body', root);
     return {
-        expanded: { source: template, body, header, footer },
+        expanded: { source: template, body, header, footer, regions },
         locks: [...locks.values()].sort((a, b) => (a.ref < b.ref ? -1 : a.ref > b.ref ? 1 : 0)),
         diagnostics: collector.list(),
     };

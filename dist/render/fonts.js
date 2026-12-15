@@ -70,3 +70,55 @@ export function fontFaceCss(registry, families) {
     }
     return css;
 }
+const VISIBLE = /^[\p{L}\p{N}\p{P}\p{S}]$/u;
+const SAMPLE_SCAN_LIMIT = 4096;
+const FALLBACK_SAMPLE = '.';
+function rangeBounds(range) {
+    const match = /^U\+([0-9A-Fa-f?]{1,6})(?:-([0-9A-Fa-f]{1,6}))?$/.exec(range.trim());
+    if (match === null)
+        return undefined;
+    const first = match[1] ?? '';
+    const low = Number.parseInt(first.replaceAll('?', '0'), 16);
+    const high = match[2] === undefined
+        ? Number.parseInt(first.replaceAll('?', 'F'), 16)
+        : Number.parseInt(match[2], 16);
+    return Number.isFinite(low) && Number.isFinite(high) && low <= high ? [low, high] : undefined;
+}
+export function sampleCharacter(unicodeRange) {
+    if (unicodeRange === undefined)
+        return FALLBACK_SAMPLE;
+    for (const part of unicodeRange.split(',')) {
+        const bounds = rangeBounds(part);
+        if (bounds === undefined)
+            continue;
+        const [low, high] = bounds;
+        const last = Math.min(high, 0x10ffff, low + SAMPLE_SCAN_LIMIT);
+        for (let code = Math.max(low, 0x21); code <= last; code += 1) {
+            const character = String.fromCodePoint(code);
+            if (VISIBLE.test(character))
+                return character;
+        }
+    }
+    return FALLBACK_SAMPLE;
+}
+export function preloadFaces(registry, families) {
+    const result = [];
+    const registered = new Set();
+    for (const face of registry?.faces() ?? []) {
+        if (!families.has(face.family))
+            continue;
+        registered.add(face.family);
+        result.push({
+            family: face.family,
+            weight: face.weight ?? 400,
+            style: face.style ?? 'normal',
+            sample: sampleCharacter(face.unicodeRange),
+        });
+    }
+    for (const family of families) {
+        if (!registered.has(family)) {
+            result.push({ family, weight: 400, style: 'normal', sample: FALLBACK_SAMPLE });
+        }
+    }
+    return result;
+}
