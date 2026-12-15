@@ -63,6 +63,7 @@ export function parseExpression(input, options = {}) {
                 kind: 'path',
                 base: parsed.base,
                 parents: parsed.parents,
+                alias: parsed.alias,
                 segments: parsed.segments,
                 fallback,
                 pointer,

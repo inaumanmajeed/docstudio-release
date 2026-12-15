@@ -1,4 +1,4 @@
-export const TEMPLATE_SCHEMA_VERSION = '1.0.0';
+export const TEMPLATE_SCHEMA_VERSION = '1.1.0';
 export const NODE_TYPES = [
     'text',
     'image',
@@ -14,6 +14,9 @@ export const NODE_TYPES = [
     'pageNumber',
     'qr',
     'barcode',
+    'fieldList',
+    'checkbox',
+    'icon',
     'component',
     'slot',
 ];
@@ -44,7 +47,7 @@ const TRACK = '^(auto|[0-9]+(\\.[0-9]+)?(%|fr))$';
 const COMPONENT_REF = '^[A-Za-z][A-Za-z0-9_-]{0,63}(@[0-9]+\\.[0-9]+\\.[0-9]+)?$';
 const SEMVER = '^[0-9]+\\.[0-9]+\\.[0-9]+$';
 const ASSET_REFERENCE = '^(asset:[A-Za-z0-9_./-]{1,200}|https://[^\\s"\'<>\\\\]{1,2000})$';
-const LOCALE = '^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$';
+const LOCALE = '^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*$';
 const nodeProperties = (type, own) => ({
     id: string({ pattern: NODE_ID }),
     type: { const: type },
@@ -64,15 +67,16 @@ const nodeProperties = (type, own) => ({
 const nodeDef = (type, own, required = []) => closed(nodeProperties(type, own), ['id', 'type', ...required]);
 const children = () => arrayOf(ref('node'), { maxItems: 5000 });
 const NODE_DEFINITIONS = {
-    text: nodeDef('text', { content: arrayOf(ref('expr'), { maxItems: 1000 }) }, ['content']),
+    text: nodeDef('text', { content: arrayOf(ref('textSegment'), { maxItems: 1000 }) }, ['content']),
     image: nodeDef('image', {
-        src: string({ pattern: ASSET_REFERENCE }),
+        src: ref('expr'),
         alt: string({ maxLength: 1024 }),
         fit: choice('contain', 'cover', 'fill', 'none'),
     }, ['src']),
     divider: nodeDef('divider', {
         thickness: number({ minimum: 0, maximum: 100 }),
         color: ref('color'),
+        line: choice('solid', 'dashed', 'dotted'),
     }),
     shape: nodeDef('shape', {
         shape: choice('rect', 'ellipse', 'line'),
@@ -128,6 +132,13 @@ const NODE_DEFINITIONS = {
         zebra: boolean,
         emptyState: closed({ mode: choice('hide', 'message', 'showHeader'), text: string({ maxLength: 1024 }) }, ['mode']),
         rowBreak: choice('avoid', 'auto'),
+        rules: closed({
+            rows: ref('borderLine'),
+            columns: ref('borderLine'),
+            outer: ref('borderLine'),
+            header: ref('borderLine'),
+            footer: ref('borderLine'),
+        }),
     }, ['columns']),
     repeater: nodeDef('repeater', {
         source: ref('expr'),
@@ -135,7 +146,10 @@ const NODE_DEFINITIONS = {
         children: children(),
         empty: children(),
     }, ['source', 'children']),
-    pageNumber: nodeDef('pageNumber', { format: string({ maxLength: 256 }) }),
+    pageNumber: nodeDef('pageNumber', {
+        format: string({ maxLength: 256 }),
+        counterStyle: choice('decimal', 'lowerRoman', 'upperRoman', 'lowerAlpha', 'upperAlpha'),
+    }),
     qr: nodeDef('qr', { value: ref('expr'), size: number({ exclusiveMinimum: 0, maximum: 1000 }) }, [
         'value',
     ]),
@@ -143,6 +157,23 @@ const NODE_DEFINITIONS = {
         value: ref('expr'),
         format: choice('code128', 'code39', 'ean13'),
     }, ['value', 'format']),
+    fieldList: nodeDef('fieldList', {
+        items: arrayOf(ref('fieldListItem'), { minItems: 1, maxItems: 100 }),
+        columns: integer({ minimum: 1, maximum: 12 }),
+        gap: number({ minimum: 0, maximum: 1000 }),
+        layout: choice('stacked', 'inline'),
+        labelStyle: ref('style'),
+        valueStyle: ref('style'),
+    }, ['items']),
+    checkbox: nodeDef('checkbox', { checked: ref('expr') }, ['checked']),
+    icon: nodeDef('icon', {
+        name: string({ pattern: IDENTIFIER }),
+        size: number({ exclusiveMinimum: 0, maximum: 1000 }),
+        color: ref('color'),
+        strokeWidth: number({ minimum: 0, maximum: 100 }),
+        alt: string({ maxLength: 1024 }),
+        mirror: choice('auto', 'never'),
+    }, ['name']),
     slot: nodeDef('slot', { slot: string({ pattern: IDENTIFIER }) }, ['slot']),
     component: nodeDef('component', {
         ref: string({ pattern: COMPONENT_REF }),
@@ -166,6 +197,9 @@ const DISCRIMINATION_ORDER = [
     'pageNumber',
     'qr',
     'barcode',
+    'fieldList',
+    'checkbox',
+    'icon',
     'component',
     'slot',
 ];
@@ -212,6 +246,10 @@ const STYLE = closed({
         color: colorValue,
         style: choice('solid', 'dashed', 'dotted', 'none'),
         radius: number({ minimum: 0, maximum: 1000 }),
+        top: ref('borderLine'),
+        end: ref('borderLine'),
+        bottom: ref('borderLine'),
+        start: ref('borderLine'),
     }),
     opacity: number({ minimum: 0, maximum: 1 }),
     direction: choice('ltr', 'rtl'),
@@ -242,6 +280,9 @@ const DEFINITIONS = {
         ],
     },
     style: STYLE,
+    textSegment: {
+        anyOf: [ref('expr'), closed({ text: ref('expr'), style: ref('style') }, ['text'])],
+    },
     frame: closed({
         x: number({ minimum: -10000, maximum: 10000 }),
         y: number({ minimum: -10000, maximum: 10000 }),
@@ -259,6 +300,11 @@ const DEFINITIONS = {
         type: 'object',
         additionalProperties: { anyOf: [string({ maxLength: 1024 }), number()] },
     },
+    borderLine: closed({
+        width: number({ minimum: 0, maximum: 100 }),
+        color: colorValue,
+        style: choice('solid', 'dashed', 'dotted', 'none'),
+    }),
     tableColumn: closed({
         id: string({ pattern: IDENTIFIER }),
         header: string({ maxLength: 1024 }),
@@ -279,10 +325,32 @@ const DEFINITIONS = {
         align: choice('start', 'center', 'end'),
         style: ref('style'),
     }),
+    fieldListItem: closed({
+        id: string({ pattern: IDENTIFIER }),
+        label: arrayOf(ref('textSegment'), { minItems: 1, maxItems: 16 }),
+        value: ref('expr'),
+        span: integer({ minimum: 1, maximum: 12 }),
+    }, ['id', 'label', 'value']),
     region: closed({ height: number({ exclusiveMinimum: 0, maximum: 1000 }), children: children() }, [
         'height',
         'children',
     ]),
+    pageRegion: closed({
+        id: string({ pattern: IDENTIFIER }),
+        slot: choice('header', 'subheader', 'footer'),
+        show: choice('all', 'first', 'notFirst', 'last', 'notLast', 'odd', 'even'),
+        height: {
+            anyOf: [number({ exclusiveMinimum: 0, maximum: 1000 }), { const: 'auto' }],
+        },
+        gap: number({ minimum: 0, maximum: 1000 }),
+        children: children(),
+    }, ['id', 'slot', 'height', 'children']),
+    watermark: closed({
+        text: arrayOf(ref('textSegment'), { minItems: 1, maxItems: 1000 }),
+        opacity: number({ minimum: 0, maximum: 1 }),
+        rotate: number({ minimum: -360, maximum: 360 }),
+        style: ref('style'),
+    }, ['text']),
 };
 export const PAGE_CONFIG_SCHEMA = closed({
     size: {
@@ -315,6 +383,7 @@ export const SHARED_DEFINITIONS = {
     tokens: DEFINITIONS['tokens'] ?? {},
 };
 export const PATTERNS = {
+    assetReference: ASSET_REFERENCE,
     color: COLOR,
     fontFamily: FONT_FAMILY,
     identifier: IDENTIFIER,
@@ -337,7 +406,12 @@ export const TEMPLATE_SCHEMA = {
             'alias',
             'ref',
         ]), { maxItems: 256 }),
-        page: closed({ header: ref('region'), footer: ref('region') }),
+        page: closed({
+            header: ref('region'),
+            footer: ref('region'),
+            regions: arrayOf(ref('pageRegion'), { maxItems: 16 }),
+            watermark: ref('watermark'),
+        }),
         body: arrayOf(ref('node'), { maxItems: 10000 }),
     },
     additionalProperties: false,

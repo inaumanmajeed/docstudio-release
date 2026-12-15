@@ -1,6 +1,6 @@
 import type { Diagnostic } from '../diagnostics.js';
 import type { JsonObject } from '../json.js';
-import type { BarcodeNode, ComponentNode, DividerNode, FixedNode, GridNode, ImageNode, PageNumberNode, QrNode, RepeaterNode, RowNode, SectionNode, ShapeNode, StackNode, TableNode, Template, TextNode } from '../template/types.js';
+import type { BarcodeNode, CheckboxNode, ComponentNode, DividerNode, FieldListNode, FixedNode, GridNode, IconNode, ImageNode, PageNumberNode, QrNode, RegionShow, RegionSlot, RepeaterNode, RowNode, SectionNode, ShapeNode, StackNode, TableNode, Template, TextNode } from '../template/types.js';
 export interface ComponentRecord {
     readonly template: unknown;
 }
@@ -24,7 +24,7 @@ export interface ComponentLock {
 interface Origin {
     readonly origin: string;
 }
-export type ExpandedLeaf = (TextNode | ImageNode | DividerNode | ShapeNode | TableNode | PageNumberNode | QrNode | BarcodeNode) & Origin;
+export type ExpandedLeaf = (TextNode | ImageNode | DividerNode | ShapeNode | TableNode | PageNumberNode | QrNode | BarcodeNode | FieldListNode | CheckboxNode | IconNode) & Origin;
 interface Expanded {
     readonly children: readonly ExpandedNode[];
 }
@@ -46,11 +46,20 @@ export interface ExpandedRegion {
     readonly height: number;
     readonly children: readonly ExpandedNode[];
 }
+export interface ExpandedPageRegion {
+    readonly id: string;
+    readonly slot: RegionSlot;
+    readonly show: RegionShow;
+    readonly height: number | 'auto';
+    readonly gap: number;
+    readonly children: readonly ExpandedNode[];
+}
 export interface ExpandedTemplate {
     readonly source: Template;
     readonly body: readonly ExpandedNode[];
     readonly header: ExpandedRegion | undefined;
     readonly footer: ExpandedRegion | undefined;
+    readonly regions: readonly ExpandedPageRegion[];
 }
 export interface ExpansionResult {
     readonly expanded: ExpandedTemplate;

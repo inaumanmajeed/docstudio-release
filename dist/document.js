@@ -12,6 +12,7 @@ export function renderDocument(template, data, options = {}) {
         ...(options.assets === undefined ? {} : { assets: options.assets }),
         ...(options.maxImageBytes === undefined ? {} : { maxImageBytes: options.maxImageBytes }),
         ...(options.fonts === undefined ? {} : { fonts: options.fonts }),
+        ...(options.icons === undefined ? {} : { icons: options.icons }),
     });
     const diagnostics = [...compiled.diagnostics, ...rendered.diagnostics];
     return {

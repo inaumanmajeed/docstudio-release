@@ -1,5 +1,13 @@
-export function enterItem(parent, item, index, rows) {
-    return { root: parent.root, current: item, parent, index, rows, props: parent.props };
+export function enterItem(parent, item, index, rows, alias) {
+    return {
+        root: parent.root,
+        current: item,
+        parent,
+        index,
+        rows,
+        props: parent.props,
+        alias,
+    };
 }
 export function enterProps(scope, props) {
     return {
@@ -9,9 +17,10 @@ export function enterProps(scope, props) {
         index: scope.index,
         rows: scope.rows,
         props,
+        alias: scope.alias,
     };
 }
-export function createItemCursor(parent, rows) {
+export function createItemCursor(parent, rows, alias) {
     const scope = {
         root: parent.root,
         current: null,
@@ -19,6 +28,7 @@ export function createItemCursor(parent, rows) {
         index: 0,
         rows,
         props: parent.props,
+        alias,
     };
     return {
         at(index) {

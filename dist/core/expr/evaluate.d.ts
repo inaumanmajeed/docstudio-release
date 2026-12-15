@@ -13,6 +13,7 @@ export interface Scope {
     readonly index?: number | undefined;
     readonly rows?: JsonValue[] | undefined;
     readonly props?: JsonValue | undefined;
+    readonly alias?: string | undefined;
 }
 export interface EvaluatorOptions {
     readonly limits?: Limits;

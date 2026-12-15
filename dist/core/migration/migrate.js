@@ -8,7 +8,9 @@ import { createMigrationRegistry } from './registry.js';
 import { compareVersions, formatVersion, parseVersion } from './version.js';
 const MAX_STEPS = 64;
 const VERSION_POINTER = '/schemaVersion';
-const DEFAULT_REGISTRY = createMigrationRegistry();
+const BUILT_IN = createMigrationRegistry([
+    { from: '1.0.0', to: '1.1.0', apply: (template) => template },
+]);
 function failure(diagnostic) {
     return { template: undefined, applied: [], diagnostics: [diagnostic] };
 }
@@ -17,7 +19,7 @@ function error(code, message, path = VERSION_POINTER) {
 }
 export function migrate(input, options = {}) {
     const limits = options.limits ?? DEFAULT_LIMITS;
-    const registry = options.registry ?? DEFAULT_REGISTRY;
+    const registry = options.registry ?? BUILT_IN;
     const targetText = options.target ?? TEMPLATE_SCHEMA_VERSION;
     const target = parseVersion(targetText);
     if (target === undefined)
@@ -47,7 +49,7 @@ export function migrate(input, options = {}) {
     const applied = [];
     let at = formatVersion(version);
     while (at !== targetText) {
-        const step = registry.from(at);
+        const step = registry.from(at) ?? BUILT_IN.from(at);
         const stepTarget = step === undefined ? undefined : parseVersion(step.to);
         if (step === undefined || stepTarget === undefined || compareVersions(stepTarget, target) > 0) {
             return error('MIGRATION_GAP', `no migration path from ${at} to ${targetText}`);

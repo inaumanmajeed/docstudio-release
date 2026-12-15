@@ -22,6 +22,7 @@ export interface SchemaScope {
     readonly parents: readonly (DataSchema | undefined)[];
     readonly rows: DataSchema | undefined;
     readonly props: DataSchema | undefined;
+    readonly aliases: ReadonlyMap<string, DataSchema | undefined>;
 }
 export interface NodeScope {
     readonly schema: SchemaScope;

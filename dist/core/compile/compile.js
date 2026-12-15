@@ -3,6 +3,7 @@ import { createBinder } from '../binding/binder.js';
 import { resolveConfig } from '../config/cascade.js';
 import { isApplicationConfig, validateApplicationConfig } from '../config/application.js';
 import { resolvePageDimensions } from '../config/page.js';
+import { inheritedStyleOf } from '../config/styles.js';
 import { expandComponents } from '../composite/expand.js';
 import { createCollector, createDiagnostic } from '../diagnostics.js';
 import { hashValue } from '../hash.js';
@@ -10,13 +11,15 @@ import { rootScope } from '../expr/evaluate.js';
 import { isJsonValue } from '../json.js';
 import { DEFAULT_LIMITS, LIMIT_CEILINGS } from '../limits.js';
 import { migrate } from '../migration/migrate.js';
-import { RDT_VERSION } from '../rdt/types.js';
+import { RDT_VERSION, } from '../rdt/types.js';
 import { createDefaultRegistry } from '../registry/builtins.js';
 import { createFormatterRegistry } from '../registry/formatters.js';
 import { validateTemplate } from '../validation/template.js';
 import { renderNodes } from './build.js';
 import { createEnv } from './env.js';
 import { countSeverities, statsOf } from './meta.js';
+import { textRuns } from './text-runs.js';
+const NEVER_CONDITION = () => false;
 const NO_COMPONENTS = { get: () => undefined };
 function failure(diagnostics) {
     return { ok: false, tree: undefined, diagnostics, meta: undefined, trace: undefined };
@@ -87,6 +90,7 @@ export function compile(options) {
         resolver: env.resolverFor(resolution.scope),
         frame: undefined,
         suffix: '',
+        inherited: undefined,
     };
     const region = (source) => {
         if (source === undefined)
@@ -97,8 +101,37 @@ export function compile(options) {
     };
     const header = region(expansion.expanded.header);
     const footer = region(expansion.expanded.footer);
+    const conditionalRegions = expansion.expanded.regions.map((source) => {
+        const children = [];
+        renderNodes(env, source.children, root, children);
+        return {
+            id: source.id,
+            slot: source.slot,
+            show: source.show,
+            height: source.height,
+            gap: source.gap,
+            children,
+        };
+    });
     const body = [];
     renderNodes(env, expansion.expanded.body, root, body);
+    const sourceWatermark = template.page?.watermark;
+    const watermark = sourceWatermark === undefined
+        ? undefined
+        : (() => {
+            const resolvedStyle = sourceWatermark.style === undefined
+                ? undefined
+                : root.resolver.resolve({ style: sourceWatermark.style }, '/page/watermark/style', NEVER_CONDITION, undefined);
+            if (resolvedStyle !== undefined)
+                env.forward(resolvedStyle.diagnostics);
+            const inherited = inheritedStyleOf(resolvedStyle?.style ?? {});
+            return {
+                runs: textRuns(env, sourceWatermark.text, '/page/watermark/text', root, inherited),
+                opacity: sourceWatermark.opacity ?? 0.12,
+                rotate: sourceWatermark.rotate ?? -30,
+                ...(resolvedStyle === undefined ? {} : { style: resolvedStyle.style }),
+            };
+        })();
     addAll(binder.report().diagnostics);
     const config = resolution.config;
     const dimensions = resolvePageDimensions(config.page);
@@ -117,6 +150,8 @@ export function compile(options) {
         page,
         ...(header === undefined ? {} : { header }),
         ...(footer === undefined ? {} : { footer }),
+        ...(conditionalRegions.length === 0 ? {} : { regions: conditionalRegions }),
+        ...(watermark === undefined ? {} : { watermark }),
         body,
     };
     const hashOf = (value, bound, what) => {

@@ -45,10 +45,15 @@ export const DIAGNOSTIC_CODES = [
     'UNKNOWN_BINDING',
     'BINDING_TYPE',
     'INVALID_RDT',
+    'REGION_OVERFLOW',
+    'REGION_TOO_TALL',
+    'PAGE_RULE_UNSUPPORTED',
     'UNSAFE_STYLE_VALUE',
     'ASSET_NOT_FOUND',
     'ASSET_REJECTED',
     'FONT_REJECTED',
+    'ICON_NOT_FOUND',
+    'ICON_REJECTED',
     'INVALID_PDF_REQUEST',
     'PDF_TRANSPORT_FAILED',
     'PDF_SERVER_ERROR',
@@ -57,6 +62,8 @@ export const DIAGNOSTIC_CODES = [
     'PDF_RENDER_FAILED',
     'PDF_TOO_LARGE',
     'PDF_UNAVAILABLE',
+    'PDF_FURNITURE_MISMATCH',
+    'PDF_FURNITURE_UNAVAILABLE',
 ];
 export function createDiagnostic(code, severity, message, path = '') {
     return { code, severity, message, path };

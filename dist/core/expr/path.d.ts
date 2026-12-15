@@ -2,6 +2,7 @@ import type { PathBase, PathSegment } from './compiled.js';
 export interface ParsedPath {
     readonly base: PathBase;
     readonly parents: number;
+    readonly alias?: string;
     readonly segments: readonly PathSegment[];
 }
 export type PathFailure = {

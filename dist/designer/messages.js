@@ -454,6 +454,9 @@ export const DEFAULT_MESSAGES = {
         pageNumber: 'Pg number',
         qr: 'QR code',
         barcode: 'Barcode',
+        fieldList: 'Field list',
+        checkbox: 'Checkbox',
+        icon: 'Icon',
     },
 };
 export function typeLabel(messages, type) {

@@ -1,4 +1,4 @@
-import { color, finiteWithin, fontFamilies, formatNumber, length, oneOf } from './css-values.js';
+import { color, finiteWithin, fontFamilies, formatNumber, isRecord, length, oneOf, } from './css-values.js';
 const TEXT_ALIGN = ['start', 'end', 'center', 'justify'];
 const FONT_STYLE = ['normal', 'italic'];
 const WHITE_SPACE = ['normal', 'nowrap', 'pre-wrap'];
@@ -19,24 +19,51 @@ function box(value, property) {
     const [top, end, bottom, start] = parts;
     return `${property}-block-start:${top ?? '0mm'};${property}-inline-end:${end ?? '0mm'};${property}-block-end:${bottom ?? '0mm'};${property}-inline-start:${start ?? '0mm'}`;
 }
+const SIDES = ['top', 'end', 'bottom', 'start'];
+const EDGE = {
+    top: 'block-start',
+    end: 'inline-end',
+    bottom: 'block-end',
+    start: 'inline-start',
+};
+function hasSides(value) {
+    return SIDES.some((side) => value[side] !== undefined);
+}
 function border(value) {
-    if (value === undefined)
-        return undefined;
-    const style = oneOf(value.style, BORDER_STYLE) ?? 'solid';
     const parts = [];
-    if (style === 'none') {
-        parts.push('border:none');
-    }
-    else {
-        const width = length(value.width ?? 0.3, 'mm', 0, 100);
-        const edge = color(value.color ?? '#000000');
-        if (width !== undefined && edge !== undefined)
-            parts.push(`border:${width} ${style} ${edge}`);
+    const whole = value.width !== undefined || value.color !== undefined || value.style !== undefined;
+    if (whole || !hasSides(value)) {
+        const style = oneOf(value.style, BORDER_STYLE) ?? 'solid';
+        if (style === 'none') {
+            parts.push('border:none');
+        }
+        else {
+            const width = length(value.width ?? 0.3, 'mm', 0, 100);
+            const edge = color(value.color ?? '#000000');
+            if (width !== undefined && edge !== undefined)
+                parts.push(`border:${width} ${style} ${edge}`);
+        }
     }
     const radius = length(value.radius, 'mm', 0, 1000);
     if (radius !== undefined)
         parts.push(`border-radius:${radius}`);
     return parts.length === 0 ? undefined : parts.join(';');
+}
+export function borderLine(own, base, side) {
+    if (!isRecord(own))
+        return undefined;
+    const raw = own['style'] ?? base.style;
+    const style = raw === undefined ? 'solid' : oneOf(raw, BORDER_STYLE);
+    if (style === undefined)
+        return undefined;
+    const edge = EDGE[side];
+    if (style === 'none')
+        return `border-${edge}:none`;
+    const width = length(own['width'] ?? base.width ?? 0.3, 'mm', 0, 100);
+    const line = color(own['color'] ?? base.color ?? '#000000');
+    return width === undefined || line === undefined
+        ? undefined
+        : `border-${edge}:${width} ${style} ${line}`;
 }
 export function styleCss(style) {
     const declarations = [];
@@ -72,7 +99,14 @@ export function styleCss(style) {
     add('letterSpacing', spacing === undefined ? undefined : `letter-spacing:${spacing}`, has('letterSpacing'));
     add('padding', box(style.padding, 'padding'), has('padding'));
     add('margin', box(style.margin, 'margin'), has('margin'));
-    add('border', border(style.border), has('border'));
+    const frame = style.border;
+    if (frame !== undefined) {
+        const whole = border(frame);
+        add('border', whole, whole !== undefined || !hasSides(frame));
+        for (const side of SIDES) {
+            add(`border/${side}`, borderLine(frame[side], frame, side), frame[side] !== undefined);
+        }
+    }
     const opacity = finiteWithin(style.opacity, 0, 1);
     add('opacity', opacity === undefined ? undefined : `opacity:${formatNumber(opacity)}`, has('opacity'));
     const direction = oneOf(style.direction, DIRECTION);

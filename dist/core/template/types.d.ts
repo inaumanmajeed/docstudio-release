@@ -17,11 +17,19 @@ export type SizeSpec = number | string;
 export type TrackSpec = number | string;
 export type Spacing = number | readonly number[];
 export type Alignment = 'start' | 'center' | 'end';
-export interface Border {
+export type CounterStyle = 'decimal' | 'lowerRoman' | 'upperRoman' | 'lowerAlpha' | 'upperAlpha';
+export type BorderLine = 'solid' | 'dashed' | 'dotted' | 'none';
+export interface BorderSide {
     readonly width?: number;
     readonly color?: Color;
-    readonly style?: 'solid' | 'dashed' | 'dotted' | 'none';
+    readonly style?: BorderLine;
+}
+export interface Border extends BorderSide {
     readonly radius?: number;
+    readonly top?: BorderSide;
+    readonly end?: BorderSide;
+    readonly bottom?: BorderSide;
+    readonly start?: BorderSide;
 }
 export interface Style {
     readonly fontSize?: number | TokenRef;
@@ -71,13 +79,31 @@ export interface NodeBase {
     readonly height?: SizeSpec;
     readonly break?: BreakSettings;
 }
+export interface StyledRun {
+    readonly text: Expr;
+    readonly style?: Style;
+}
+export type TextSegment = Expr | StyledRun;
 export interface TextNode extends NodeBase {
     readonly type: 'text';
-    readonly content: readonly Expr[];
+    readonly content: readonly TextSegment[];
+}
+export interface CheckboxNode extends NodeBase {
+    readonly type: 'checkbox';
+    readonly checked: Expr;
+}
+export interface IconNode extends NodeBase {
+    readonly type: 'icon';
+    readonly name: string;
+    readonly size?: number;
+    readonly color?: Color;
+    readonly strokeWidth?: number;
+    readonly alt?: string;
+    readonly mirror?: 'auto' | 'never';
 }
 export interface ImageNode extends NodeBase {
     readonly type: 'image';
-    readonly src: string;
+    readonly src: Expr;
     readonly alt?: string;
     readonly fit?: 'contain' | 'cover' | 'fill' | 'none';
 }
@@ -85,6 +111,7 @@ export interface DividerNode extends NodeBase {
     readonly type: 'divider';
     readonly thickness?: number;
     readonly color?: Color;
+    readonly line?: 'solid' | 'dashed' | 'dotted';
 }
 export interface ShapeNode extends NodeBase {
     readonly type: 'shape';
@@ -165,6 +192,13 @@ export interface TableEmptyState {
     readonly mode: 'hide' | 'message' | 'showHeader';
     readonly text?: string;
 }
+export interface TableRules {
+    readonly rows?: BorderSide;
+    readonly columns?: BorderSide;
+    readonly outer?: BorderSide;
+    readonly header?: BorderSide;
+    readonly footer?: BorderSide;
+}
 export interface TableNode extends NodeBase {
     readonly type: 'table';
     readonly source?: Expr;
@@ -176,6 +210,7 @@ export interface TableNode extends NodeBase {
     readonly zebra?: boolean;
     readonly emptyState?: TableEmptyState;
     readonly rowBreak?: 'avoid' | 'auto';
+    readonly rules?: TableRules;
 }
 export interface RepeaterNode extends NodeBase {
     readonly type: 'repeater';
@@ -187,6 +222,7 @@ export interface RepeaterNode extends NodeBase {
 export interface PageNumberNode extends NodeBase {
     readonly type: 'pageNumber';
     readonly format?: string;
+    readonly counterStyle?: CounterStyle;
 }
 export interface QrNode extends NodeBase {
     readonly type: 'qr';
@@ -198,6 +234,21 @@ export interface BarcodeNode extends NodeBase {
     readonly value: Expr;
     readonly format: 'code128' | 'code39' | 'ean13';
 }
+export interface FieldListItem {
+    readonly id: string;
+    readonly label: readonly TextSegment[];
+    readonly value: Expr;
+    readonly span?: number;
+}
+export interface FieldListNode extends NodeBase {
+    readonly type: 'fieldList';
+    readonly items: readonly FieldListItem[];
+    readonly columns?: number;
+    readonly gap?: number;
+    readonly layout?: 'stacked' | 'inline';
+    readonly labelStyle?: Style;
+    readonly valueStyle?: Style;
+}
 export interface SlotNode extends NodeBase {
     readonly type: 'slot';
     readonly slot: string;
@@ -208,7 +259,7 @@ export interface ComponentNode extends NodeBase {
     readonly props?: JsonObject;
     readonly slots?: Readonly<Record<string, readonly TemplateNode[]>>;
 }
-export type TemplateNode = TextNode | ImageNode | DividerNode | ShapeNode | StackNode | RowNode | GridNode | FixedNode | SectionNode | TableNode | RepeaterNode | PageNumberNode | QrNode | BarcodeNode | ComponentNode | SlotNode;
+export type TemplateNode = TextNode | ImageNode | DividerNode | ShapeNode | StackNode | RowNode | GridNode | FixedNode | SectionNode | TableNode | RepeaterNode | PageNumberNode | QrNode | BarcodeNode | FieldListNode | CheckboxNode | IconNode | ComponentNode | SlotNode;
 export type NodeType = TemplateNode['type'];
 export type PageSize = 'A3' | 'A4' | 'A5' | 'A6' | 'Letter' | 'Legal' | {
     readonly w: number;
@@ -237,9 +288,27 @@ export interface PageRegion {
     readonly height: number;
     readonly children: readonly TemplateNode[];
 }
+export type RegionSlot = 'header' | 'subheader' | 'footer';
+export type RegionShow = 'all' | 'first' | 'notFirst' | 'last' | 'notLast' | 'odd' | 'even';
+export interface PageConditionalRegion {
+    readonly id: string;
+    readonly slot: RegionSlot;
+    readonly show?: RegionShow;
+    readonly height: number | 'auto';
+    readonly gap?: number;
+    readonly children: readonly TemplateNode[];
+}
+export interface Watermark {
+    readonly text: readonly TextSegment[];
+    readonly opacity?: number;
+    readonly rotate?: number;
+    readonly style?: Style;
+}
 export interface PageFurniture {
     readonly header?: PageRegion;
     readonly footer?: PageRegion;
+    readonly regions?: readonly PageConditionalRegion[];
+    readonly watermark?: Watermark;
 }
 export interface Template {
     readonly schemaVersion: string;

@@ -1,7 +1,7 @@
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 import { DndContext, DragOverlay, PointerSensor, useSensor, useSensors, } from '@dnd-kit/core';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { checkBindings, compileLocks, validateTemplate, createDefaultRegistry, } from '../core/index.js';
+import { checkBindings, compileLocks, TEMPLATE_SCHEMA_VERSION, validateTemplate, createDefaultRegistry, } from '../core/index.js';
 import { Canvas } from './Canvas.js';
 import { DesignerContext, useEditorState, } from './context.js';
 import { capSample, createDataContext, scopeFor } from './data-context.js';
@@ -28,7 +28,7 @@ import { visibleColumns } from './table-map.js';
 import { ActionBar } from './ActionBar.js';
 import { Toolbox } from './Toolbox.js';
 import { TooltipLayer } from './TooltipLayer.js';
-const EMPTY_TEMPLATE = { schemaVersion: '1.0.0', body: [] };
+const EMPTY_TEMPLATE = { schemaVersion: TEMPLATE_SCHEMA_VERSION, body: [] };
 const ZOOMS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4];
 const NO_THEMES = [];
 const DEFAULT_PREVIEW_ROWS = 50;

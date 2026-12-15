@@ -1,5 +1,12 @@
 import { cloneJson, createDefaultRegistry, isJsonValue, migrate, validateTemplate, } from '../core/index.js';
 const EMPTY = {};
+function differsOnlyInVersion(original, migrated) {
+    return (typeof original === 'object' &&
+        original !== null &&
+        !Array.isArray(original) &&
+        JSON.stringify({ ...migrated, schemaVersion: original['schemaVersion'] }) ===
+            JSON.stringify(original));
+}
 export function prepareTemplate(input, migrations, registry = createDefaultRegistry()) {
     if (!isJsonValue(input)) {
         return {
@@ -28,7 +35,7 @@ export function prepareTemplate(input, migrations, registry = createDefaultRegis
             diagnostics: result.diagnostics,
         };
     }
-    if (result.applied.length === 0) {
+    if (result.applied.length === 0 || differsOnlyInVersion(original, result.template)) {
         return {
             status: 'current',
             original,

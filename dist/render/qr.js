@@ -1,16 +1,72 @@
-export const QR_VERSIONS = [
-    { version: 1, rawCodewords: 26, ecPerBlock: 10, blocks: 1, alignment: [] },
-    { version: 2, rawCodewords: 44, ecPerBlock: 16, blocks: 1, alignment: [6, 18] },
-    { version: 3, rawCodewords: 70, ecPerBlock: 26, blocks: 1, alignment: [6, 22] },
-    { version: 4, rawCodewords: 100, ecPerBlock: 18, blocks: 2, alignment: [6, 26] },
-    { version: 5, rawCodewords: 134, ecPerBlock: 24, blocks: 2, alignment: [6, 30] },
-    { version: 6, rawCodewords: 172, ecPerBlock: 16, blocks: 4, alignment: [6, 34] },
-    { version: 7, rawCodewords: 196, ecPerBlock: 18, blocks: 4, alignment: [6, 22, 38] },
-    { version: 8, rawCodewords: 242, ecPerBlock: 22, blocks: 4, alignment: [6, 24, 42] },
-    { version: 9, rawCodewords: 292, ecPerBlock: 22, blocks: 5, alignment: [6, 26, 46] },
-    { version: 10, rawCodewords: 346, ecPerBlock: 26, blocks: 5, alignment: [6, 28, 50] },
-];
-export const QR_MAX_BYTES = 213;
+const EC_PER_BLOCK = {
+    L: [
+        7, 10, 15, 20, 26, 18, 20, 24, 30, 18, 20, 24, 26, 30, 22, 24, 28, 30, 28, 28, 28, 28, 30, 30,
+        26, 28, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30,
+    ],
+    M: [
+        10, 16, 26, 18, 24, 16, 18, 22, 22, 26, 30, 22, 22, 24, 24, 28, 28, 26, 26, 26, 26, 28, 28, 28,
+        28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28,
+    ],
+    Q: [
+        13, 22, 18, 26, 18, 24, 18, 22, 20, 24, 28, 26, 24, 20, 30, 24, 28, 28, 26, 30, 28, 30, 30, 30,
+        30, 28, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30,
+    ],
+    H: [
+        17, 28, 22, 16, 22, 28, 26, 26, 24, 28, 24, 28, 22, 24, 24, 30, 28, 28, 26, 28, 30, 24, 30, 30,
+        30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30,
+    ],
+};
+const BLOCK_COUNT = {
+    L: [
+        1, 1, 1, 1, 1, 2, 2, 2, 2, 4, 4, 4, 4, 4, 6, 6, 6, 6, 7, 8, 8, 9, 9, 10, 12, 12, 12, 13, 14, 15,
+        16, 17, 18, 19, 19, 20, 21, 22, 24, 25,
+    ],
+    M: [
+        1, 1, 1, 2, 2, 4, 4, 4, 5, 5, 5, 8, 9, 9, 10, 10, 11, 13, 14, 16, 17, 17, 18, 20, 21, 23, 25,
+        26, 28, 29, 31, 33, 35, 37, 38, 40, 43, 45, 47, 49,
+    ],
+    Q: [
+        1, 1, 2, 2, 4, 4, 6, 6, 8, 8, 8, 10, 12, 16, 12, 17, 16, 18, 21, 20, 23, 23, 25, 27, 29, 34, 34,
+        35, 38, 40, 43, 45, 48, 51, 53, 56, 59, 62, 65, 68,
+    ],
+    H: [
+        1, 1, 2, 4, 4, 4, 5, 6, 8, 8, 11, 11, 16, 16, 18, 16, 19, 21, 25, 25, 25, 34, 30, 32, 35, 37,
+        40, 42, 45, 48, 51, 54, 57, 60, 63, 66, 70, 74, 77, 81,
+    ],
+};
+const FORMAT_LEVEL_BITS = { L: 1, M: 0, Q: 3, H: 2 };
+const MAX_VERSION = 40;
+function alignmentPositions(version) {
+    if (version === 1)
+        return [];
+    const count = Math.floor(version / 7) + 2;
+    const step = version === 32 ? 26 : Math.ceil((version * 4 + 4) / (count * 2 - 2)) * 2;
+    const positions = [6];
+    for (let position = version * 4 + 10; positions.length < count; position -= step) {
+        positions.splice(1, 0, position);
+    }
+    return positions;
+}
+function rawDataModules(version) {
+    let result = (16 * version + 128) * version + 64;
+    if (version >= 2) {
+        const count = Math.floor(version / 7) + 2;
+        result -= (25 * count - 10) * count - 55;
+        if (version >= 7)
+            result -= 36;
+    }
+    return result;
+}
+export function qrSpec(version, level) {
+    return {
+        version,
+        rawCodewords: Math.floor(rawDataModules(version) / 8),
+        ecPerBlock: EC_PER_BLOCK[level][version - 1] ?? 0,
+        blocks: BLOCK_COUNT[level][version - 1] ?? 1,
+        alignment: alignmentPositions(version),
+    };
+}
+export const QR_MAX_BYTES = 2331;
 const GF_EXP = [];
 const GF_LOG = new Array(256).fill(0);
 (() => {
@@ -57,7 +113,8 @@ export function reedSolomonRemainder(data, degree) {
 function utf8(text) {
     const bytes = [];
     for (const char of text) {
-        const code = char.codePointAt(0) ?? 0;
+        const raw = char.codePointAt(0) ?? 0;
+        const code = raw >= 0xd800 && raw <= 0xdfff ? 0xfffd : raw;
         if (code < 0x80)
             bytes.push(code);
         else if (code < 0x800)
@@ -72,11 +129,16 @@ function utf8(text) {
 function dataCodewords(spec) {
     return spec.rawCodewords - spec.ecPerBlock * spec.blocks;
 }
-function pickSpec(byteCount) {
-    return QR_VERSIONS.find((spec) => {
-        const countBits = spec.version >= 10 ? 16 : 8;
-        return 4 + countBits + byteCount * 8 <= dataCodewords(spec) * 8;
-    });
+function countBits(version) {
+    return version >= 10 ? 16 : 8;
+}
+function pickSpec(byteCount, level) {
+    for (let version = 1; version <= MAX_VERSION; version += 1) {
+        const spec = qrSpec(version, level);
+        if (4 + countBits(version) + byteCount * 8 <= dataCodewords(spec) * 8)
+            return spec;
+    }
+    return undefined;
 }
 function pushBits(bits, value, count) {
     for (let i = count - 1; i >= 0; i -= 1)
@@ -86,7 +148,7 @@ function buildData(bytes, spec) {
     const capacityBits = dataCodewords(spec) * 8;
     const bits = [];
     pushBits(bits, 0b0100, 4);
-    pushBits(bits, bytes.length, spec.version >= 10 ? 16 : 8);
+    pushBits(bits, bytes.length, countBits(spec.version));
     for (const byte of bytes)
         pushBits(bits, byte, 8);
     pushBits(bits, 0, Math.min(4, capacityBits - bits.length));
@@ -174,8 +236,8 @@ function drawAlignment(matrix, cx, cy) {
         }
     }
 }
-function drawFormat(matrix, mask) {
-    const data = mask;
+function drawFormat(matrix, level, mask) {
+    const data = (FORMAT_LEVEL_BITS[level] << 3) | mask;
     let remainder = data;
     for (let i = 0; i < 10; i += 1)
         remainder = (remainder << 1) ^ ((remainder >>> 9) * 0x537);
@@ -209,7 +271,7 @@ function drawVersion(matrix, version) {
         matrix.set(b, a, dark);
     }
 }
-function drawFunctionPatterns(matrix, spec) {
+function drawFunctionPatterns(matrix, spec, level) {
     const size = matrix.size;
     for (let i = 0; i < size; i += 1) {
         matrix.set(6, i, i % 2 === 0);
@@ -227,7 +289,7 @@ function drawFunctionPatterns(matrix, spec) {
                 drawAlignment(matrix, px, py);
         });
     });
-    drawFormat(matrix, 0);
+    drawFormat(matrix, level, 0);
     drawVersion(matrix, spec.version);
 }
 function drawCodewords(matrix, codewords) {
@@ -328,34 +390,41 @@ function penalty(matrix) {
     total += (Math.ceil(Math.abs(dark * 20 - cells * 10) / cells) - 1) * 10;
     return total;
 }
-export function encodeQr(text) {
+export function encodeQr(text, options = {}) {
+    const level = options.level ?? 'M';
     const bytes = utf8(text);
     if (bytes.length === 0)
         return undefined;
-    const spec = pickSpec(bytes.length);
+    const spec = pickSpec(bytes.length, level);
     if (spec === undefined)
         return undefined;
     const codewords = interleave(buildData(bytes, spec), spec);
     const size = spec.version * 4 + 17;
     const matrix = new Matrix(size);
-    drawFunctionPatterns(matrix, spec);
+    drawFunctionPatterns(matrix, spec, level);
     drawCodewords(matrix, codewords);
     let best = 0;
-    let bestPenalty = Number.POSITIVE_INFINITY;
-    for (let mask = 0; mask < 8; mask += 1) {
-        applyMask(matrix, mask);
-        drawFormat(matrix, mask);
-        const score = penalty(matrix);
-        if (score < bestPenalty) {
-            best = mask;
-            bestPenalty = score;
+    if (options.mask !== undefined && Number.isInteger(options.mask)) {
+        best = Math.min(7, Math.max(0, options.mask));
+    }
+    else {
+        let bestPenalty = Number.POSITIVE_INFINITY;
+        for (let mask = 0; mask < 8; mask += 1) {
+            applyMask(matrix, mask);
+            drawFormat(matrix, level, mask);
+            const score = penalty(matrix);
+            if (score < bestPenalty) {
+                best = mask;
+                bestPenalty = score;
+            }
+            applyMask(matrix, mask);
         }
-        applyMask(matrix, mask);
     }
     applyMask(matrix, best);
-    drawFormat(matrix, best);
+    drawFormat(matrix, level, best);
     return {
         version: spec.version,
+        level,
         size,
         mask: best,
         modules: matrix.modules,
@@ -363,7 +432,7 @@ export function encodeQr(text) {
     };
 }
 export function qrSvg(symbol, label) {
-    const quiet = 2;
+    const quiet = 4;
     const full = symbol.size + quiet * 2;
     let path = '';
     for (let y = 0; y < symbol.size; y += 1) {

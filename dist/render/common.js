@@ -1,10 +1,21 @@
-import { createDiagnostic } from '../core/index.js';
+import { createDiagnostic, } from '../core/index.js';
 import { familyNames, finiteWithin, formatNumber, length, oneOf, sizeValue } from './css-values.js';
 import { escapeHtml, escapeText } from './escape.js';
 import { styleCss } from './style-css.js';
-export function isRecord(value) {
-    return typeof value === 'object' && value !== null && !Array.isArray(value);
+export const FURNITURE_PAGE_NUMBER_MARKER = '<span class="ds-furniture-n"></span>';
+export const FURNITURE_TOTAL_PAGES_MARKER = '<span class="ds-furniture-total"></span>';
+export function furniturePageNumberMarker(counterStyle) {
+    return counterStyle === 'decimal'
+        ? FURNITURE_PAGE_NUMBER_MARKER
+        : `<span class="ds-furniture-n" data-style="${counterStyle}"></span>`;
 }
+export function furnitureTotalPagesMarker(counterStyle) {
+    return counterStyle === 'decimal'
+        ? FURNITURE_TOTAL_PAGES_MARKER
+        : `<span class="ds-furniture-total" data-style="${counterStyle}"></span>`;
+}
+export { isRecord } from './css-values.js';
+import { isRecord } from './css-values.js';
 export function listOf(value) {
     return Array.isArray(value) ? value : [];
 }
@@ -95,16 +106,30 @@ export function idAttr(node) {
     const id = node['id'];
     return typeof id === 'string' && id.length > 0 ? ` data-ds-id="${escapeHtml(id)}"` : '';
 }
-export function renderRuns(runs) {
+export function styleDeclarations(env, value, pointer) {
+    if (!isRecord(value))
+        return '';
+    const result = styleCss(value);
+    for (const property of result.rejected) {
+        warn(env, 'UNSAFE_STYLE_VALUE', `style property "${property}" was rejected`, `${pointer}/style/${property}`);
+    }
+    return result.declarations;
+}
+export function renderRuns(env, runs, pointer) {
     let html = '';
-    for (const run of runs) {
+    runs.forEach((run, index) => {
         if (!isRecord(run))
-            continue;
+            return;
         const text = textOf(run['text']);
         if (text === '')
-            continue;
-        html += run['bound'] === true ? `<bdi>${escapeText(text)}</bdi>` : escapeText(text);
-    }
+            return;
+        const inner = run['bound'] === true ? `<bdi>${escapeText(text)}</bdi>` : escapeText(text);
+        const declarations = styleDeclarations(env, run['style'], `${pointer}/${String(index)}`);
+        html +=
+            declarations === ''
+                ? inner
+                : `<span ${classAttr(env, 'ds-run', [declarations])}>${inner}</span>`;
+    });
     return html;
 }
 export function escapeCell(text, bound) {

@@ -10,12 +10,15 @@ const BUILTIN_SPECS = {
     slot: leaf,
     qr: leaf,
     barcode: leaf,
+    checkbox: leaf,
+    icon: leaf,
     stack: container,
     row: container,
     grid: container,
     fixed: container,
     section: container,
     table: { category: 'data', childSlots: [] },
+    fieldList: { category: 'data', childSlots: [] },
     repeater: { category: 'data', childSlots: ['children', 'empty'] },
 };
 export const BUILTIN_TYPES = Object.freeze(Object.keys(BUILTIN_SPECS).filter((key) => key in BUILTIN_SPECS));
