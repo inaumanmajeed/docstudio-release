@@ -1,0 +1,82 @@
+name: publish
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: publish-${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.release.tag_name }}
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+
+      - name: Verify the tag matches the manifest version
+        run: |
+          pkg_version="$(node -p "require('./package.json').version")"
+          tag_version="${GITHUB_REF_NAME#v}"
+          if [ "$pkg_version" != "$tag_version" ]; then
+            echo "package.json version $pkg_version does not match release tag $GITHUB_REF_NAME"
+            exit 1
+          fi
+
+      - name: Verify this version is not already published
+        run: |
+          pkg_version="$(node -p "require('./package.json').version")"
+          pkg_name="$(node -p "require('./package.json').name")"
+          if npm view "$pkg_name@$pkg_version" version >/dev/null 2>&1; then
+            echo "$pkg_name@$pkg_version is already on the registry"
+            exit 1
+          fi
+
+      - name: Verify the tarball holds only the approved release files
+        run: |
+          files="$(npm pack --json --dry-run --ignore-scripts | node -e "const d=JSON.parse(require('fs').readFileSync(0,'utf8'));console.log(d[0].files.map(f=>f.path).join('\n'))")"
+          stray="$(echo "$files" | grep -Ev '^(dist/|package\.json$|README\.md$|LICENSE$)' || true)"
+          if [ -n "$stray" ]; then
+            echo "unexpected files in the tarball:"
+            echo "$stray"
+            exit 1
+          fi
+
+      - name: Publish to npm with provenance
+        run: npm publish --access public --provenance
+
+      - name: Verify publication
+        run: |
+          pkg_version="$(node -p "require('./package.json').version")"
+          pkg_name="$(node -p "require('./package.json').name")"
+          for i in $(seq 1 10); do
+            if npm view "$pkg_name@$pkg_version" version >/dev/null 2>&1; then
+              echo "$pkg_name@$pkg_version is live on the registry"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "publish succeeded but the registry has not shown the version yet"
+          exit 1
+
+      - name: Job summary
+        if: always()
+        run: |
+          {
+            echo "### docstudio publish"
+            echo "- version: $(node -p "require('./package.json').version")"
+            echo "- tag: ${GITHUB_REF_NAME}"
+            echo "- result: ${{ job.status }}"
+          } >> "$GITHUB_STEP_SUMMARY"
