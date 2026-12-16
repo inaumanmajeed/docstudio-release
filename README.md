@@ -85,11 +85,11 @@ For PDF output, send the compiled tree to a service built with `createPdfService
 
 ## Documentation
 
-The documentation center (UI architecture, user guide, developer docs and a generated API reference) lives in the repository under `docs/center` and is served by the example host at `/docs`. See the repository for the full guides.
+The documentation center (UI architecture, user guide, developer docs and a generated API reference) is published at [docstudio.nauman.live](https://docstudio.nauman.live/).
 
 ## Status
 
-Version 0.4.0 adds document fidelity: borders, divider lines, table rules, page regions with show rules and extra running regions, the `fieldList` node, bound `image.src`, styled text runs, `checkbox`, a repeated page watermark, the `icon` node with a host icon registry, and `pageNumber.counterStyle`. The template schema version is 1.1.0, with an identity migration from 1.0.0. Browser support for the designer is Chromium; Firefox and WebKit are partially tested. See the support policy in the repository and the changelog for the full release history.
+Version 0.5.0 carries an in-progress visual modernization of the designer towards a new design system: updated color, typography, spacing and motion tokens, a `Badge` primitive, bundled Inter and JetBrains Mono fonts, a restyled zoom and fit control, a corrected hidden-layer state, a restyled data-binding input, a dedicated editor for `fieldList` items, and toolbox entries for `fieldList`, `icon` and a signature preset. This modernization is not complete; see the release notes for what is still outstanding. The template schema version is 1.1.0. Browser support for the designer is Chromium; Firefox and WebKit are partially tested. See the [releases](https://github.com/inaumanmajeed/docstudio-release/releases) for the full version history.
 
 ## License
 

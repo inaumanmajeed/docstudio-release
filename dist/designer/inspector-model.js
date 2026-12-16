@@ -70,7 +70,7 @@ export function shownStyleKeys(type) {
     return new Set(styleGroupsFor(type).flatMap((group) => GROUP_KEYS[group]));
 }
 const LAYOUT_KEYS = new Set(['gap', 'align', 'justify', 'columns']);
-const HIDDEN_KEYS = new Set(['width', 'height', 'content', 'config']);
+const HIDDEN_KEYS = new Set(['width', 'height', 'content', 'config', 'items']);
 export function splitTypeFields(fields, skip) {
     const usable = fields.filter((field) => !HIDDEN_KEYS.has(field.key) &&
         !skip.has(field.key) &&

@@ -17,6 +17,14 @@ export const DEFAULT_NODE_FACTORIES = {
     pageNumber: () => ({ type: 'pageNumber' }),
     qr: () => ({ type: 'qr', value: 'https://example.com', size: 30 }),
     barcode: () => ({ type: 'barcode', value: '123456789012', format: 'code128', height: 15 }),
+    fieldList: () => ({
+        type: 'fieldList',
+        items: [
+            { id: 'item-1', label: ['Label'], value: 'Value' },
+            { id: 'item-2', label: ['Label'], value: 'Value' },
+        ],
+    }),
+    icon: () => ({ type: 'icon', name: 'logo', size: 24, alt: '' }),
 };
 export const COMPONENT_NODE_FACTORIES = {
     ...DEFAULT_NODE_FACTORIES,

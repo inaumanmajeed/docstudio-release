@@ -1,6 +1,6 @@
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-runtime";
 import { useState } from 'react';
-import { isFunctionName, isJsonValue } from '../core/index.js';
+import { isFunctionName, isJsonValue, } from '../core/index.js';
 import { useDesigner } from './context.js';
 import { pathChoices } from './data-context.js';
 import { FUNCTION_DESCRIPTORS } from './descriptors.js';
@@ -121,4 +121,67 @@ export function RepeaterTools(props) {
                     });
                     ctx.announce(result.ok ? ctx.messages.inserted : `${ctx.messages.refused}: ${result.reason}`);
                 }, children: t.addEmptyText })] }));
+}
+function itemIds(items) {
+    const ids = new Set();
+    for (const item of items) {
+        if (isJsonObject(item) && typeof item['id'] === 'string')
+            ids.add(item['id']);
+    }
+    return ids;
+}
+function uniqueItemId(items) {
+    const taken = itemIds(items);
+    for (let counter = 1;; counter += 1) {
+        const candidate = `item-${String(counter)}`;
+        if (!taken.has(candidate))
+            return candidate;
+    }
+}
+function labelText(label) {
+    const segments = Array.isArray(label) ? label : [];
+    const first = segments[0];
+    return typeof first === 'string' ? first : '';
+}
+export function FieldListEditor(props) {
+    const ctx = useDesigner();
+    const t = ctx.messages.content;
+    const set = useNodeSetter(props.entry);
+    const raw = props.entry.node['items'];
+    const items = Array.isArray(raw) ? raw : [];
+    const commit = (next) => {
+        set('items', [...next]);
+    };
+    const patchItem = (index, patch) => {
+        const current = items[index];
+        const base = isJsonObject(current) ? current : {};
+        commit(replaceItem(items, index, { ...base, ...patch }));
+    };
+    return (_jsxs("div", { className: "dsd-fieldlist-items", role: "group", "aria-label": t.fieldListItems, children: [_jsx("h3", { children: t.fieldListItems }), _jsx("ol", { className: "dsd-segment-list", "aria-label": t.fieldListItems, children: items.map((item, index) => {
+                    const object = isJsonObject(item) ? item : {};
+                    const rawValue = object['value'];
+                    const value = isExpr(rawValue) ? rawValue : '';
+                    const span = typeof object['span'] === 'number' ? object['span'] : undefined;
+                    return (_jsxs("li", { "data-item": index, children: [_jsxs("div", { className: "dsd-segment-row", children: [_jsx("input", { type: "text", "aria-label": `${t.itemLabel} ${String(index + 1)}`, value: labelText(object['label']), disabled: ctx.readOnly, onChange: (event) => {
+                                            patchItem(index, { label: [event.target.value] });
+                                        } }), _jsx("input", { type: "number", min: 1, max: 12, "aria-label": `${t.itemSpan} ${String(index + 1)}`, value: span ?? '', disabled: ctx.readOnly, onChange: (event) => {
+                                            const next = Number(event.target.value);
+                                            patchItem(index, { span: Number.isFinite(next) && next > 0 ? next : 1 });
+                                        } }), _jsx(IconButton, { icon: "arrowUp", label: `${t.moveUp} ${String(index + 1)}`, disabled: ctx.readOnly || index === 0, onClick: () => {
+                                            commit(moveItem(items, index, index - 1));
+                                        } }), _jsx(IconButton, { icon: "arrowDown", label: `${t.moveDown} ${String(index + 1)}`, disabled: ctx.readOnly || index === items.length - 1, onClick: () => {
+                                            commit(moveItem(items, index, index + 1));
+                                        } }), _jsx(IconButton, { icon: "trash", label: `${t.remove} ${String(index + 1)}`, disabled: ctx.readOnly || items.length <= 1, onClick: () => {
+                                            commit(removeItem(items, index));
+                                        } })] }), _jsx(ExpressionEditor, { label: `${t.itemValue} ${String(index + 1)}`, value: value, scope: props.scope, purpose: "value", disabled: ctx.readOnly, onChange: (next) => {
+                                    if (isJsonValue(next))
+                                        patchItem(index, { value: next });
+                                } })] }, typeof object['id'] === 'string' ? object['id'] : index));
+                }) }), _jsx("div", { className: "dsd-add-row", children: _jsx("button", { type: "button", className: "dsd-btn", disabled: ctx.readOnly || items.length >= 100, onClick: () => {
+                        commit(insertItem(items, {
+                            id: uniqueItemId(items),
+                            label: [`${t.fieldListItem} ${String(items.length + 1)}`],
+                            value: { path: pathChoices(props.scope)[0]?.path ?? 'value' },
+                        }));
+                    }, children: t.addItem }) })] }));
 }

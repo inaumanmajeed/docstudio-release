@@ -16,3 +16,7 @@ export declare function RepeaterTools(props: {
     readonly entry: NodeEntry;
     readonly scope: NodeScope;
 }): React.JSX.Element;
+export declare function FieldListEditor(props: {
+    readonly entry: NodeEntry;
+    readonly scope: NodeScope;
+}): React.JSX.Element;

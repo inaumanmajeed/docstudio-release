@@ -2,7 +2,7 @@ import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-run
 import { useMemo } from 'react';
 import { ENGINE_DEFAULTS } from '../core/index.js';
 import { useDesigner, useEditorState } from './context.js';
-import { ConditionEditor, RepeaterTools, SegmentsEditor, StyleWhenEditor, } from './ContentEditors.js';
+import { ConditionEditor, FieldListEditor, RepeaterTools, SegmentsEditor, StyleWhenEditor, } from './ContentEditors.js';
 import { scopeFor } from './data-context.js';
 import { Field } from './Field.js';
 import { InstanceTools } from './InstanceTools.js';
@@ -170,7 +170,7 @@ function ElementInspector(props) {
     };
     const style = (key, extra = {}) => field(['style', key], styleSpecs.get(key), extra);
     const styleObject = isJsonObject(entry.node['style']) ? entry.node['style'] : {};
-    const hasContent = ['text', 'component', 'table', 'repeater'].includes(type);
+    const hasContent = ['text', 'component', 'table', 'repeater', 'fieldList'].includes(type);
     const hasPosition = frameOwner || sizeSpecs.size > 0;
     const hasLayout = split.layout.length > 0 || type === 'fixed' || type === 'section';
     const typeTitle = typeLabel(messages, type);
@@ -208,7 +208,7 @@ function ElementInspector(props) {
                         ? field(['source'], nodeSpecs.find((spec) => spec.key === 'source'))
                         : null, type === 'repeater'
                         ? field(['as'], nodeSpecs.find((spec) => spec.key === 'as'))
-                        : null] })) : null, hasContent ? (_jsxs(Section, { ...props, id: "content", title: messages.ui.groupContent, children: [type === 'text' ? _jsx(SegmentsEditor, { entry: entry, scope: scope }) : null, type === 'component' ? _jsx(InstanceTools, { entry: entry, scope: scope }) : null, type === 'table' ? _jsx(TableDesigner, { entry: entry }) : null, type === 'repeater' ? _jsx(RepeaterTools, { entry: entry, scope: scope }) : null] })) : null, hasPosition ? (_jsx(Section, { ...props, id: "position", title: m['secPosition'] ?? 'Position and size', children: frameOwner ? (_jsxs(_Fragment, { children: [_jsxs("div", { className: "dsd-grid", "data-cols": "2", children: [field(['frame', 'x'], frameSpecs.get('x'), { prefix: m['x'] ?? 'X', label: 'X' }), field(['frame', 'y'], frameSpecs.get('y'), { prefix: m['y'] ?? 'Y', label: 'Y' }), field(['frame', 'w'], frameSpecs.get('w'), {
+                        : null] })) : null, hasContent ? (_jsxs(Section, { ...props, id: "content", title: messages.ui.groupContent, children: [type === 'text' ? _jsx(SegmentsEditor, { entry: entry, scope: scope }) : null, type === 'component' ? _jsx(InstanceTools, { entry: entry, scope: scope }) : null, type === 'table' ? _jsx(TableDesigner, { entry: entry }) : null, type === 'repeater' ? _jsx(RepeaterTools, { entry: entry, scope: scope }) : null, type === 'fieldList' ? _jsx(FieldListEditor, { entry: entry, scope: scope }) : null] })) : null, hasPosition ? (_jsx(Section, { ...props, id: "position", title: m['secPosition'] ?? 'Position and size', children: frameOwner ? (_jsxs(_Fragment, { children: [_jsxs("div", { className: "dsd-grid", "data-cols": "2", children: [field(['frame', 'x'], frameSpecs.get('x'), { prefix: m['x'] ?? 'X', label: 'X' }), field(['frame', 'y'], frameSpecs.get('y'), { prefix: m['y'] ?? 'Y', label: 'Y' }), field(['frame', 'w'], frameSpecs.get('w'), {
                                     prefix: m['w'] ?? 'W',
                                     label: m['width'] ?? 'Width',
                                 }), field(['frame', 'h'], frameSpecs.get('h'), {

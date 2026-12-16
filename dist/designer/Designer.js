@@ -496,7 +496,7 @@ export function Designer(props) {
                                                 }, children: _jsx(Icon, { name: "undo" }) }), _jsx("button", { type: "button", className: "dsd-ibtn", "aria-label": messages.redo, title: messages.redo, disabled: !state.canRedo || readOnly, onClick: () => {
                                                     if (editor.redo())
                                                         announce(messages.redone);
-                                                }, children: _jsx(Icon, { name: "redo" }) })] }), _jsx("span", { className: "dsd-sep" }), _jsxs("div", { className: "dsd-tgroup", children: [_jsx(IconButton, { icon: "zoomOut", label: ui.zoomOut, disabled: zoom <= (ZOOMS[0] ?? 0.5), onClick: () => {
+                                                }, children: _jsx(Icon, { name: "redo" }) })] }), _jsx("span", { className: "dsd-sep" }), _jsxs("div", { className: "dsd-tgroup dsd-zoomgroup", children: [_jsx(IconButton, { icon: "zoomOut", label: ui.zoomOut, disabled: zoom <= (ZOOMS[0] ?? 0.5), onClick: () => {
                                                     setZoom(ZOOMS.filter((z) => z < zoom).pop() ?? zoom);
                                                 } }), _jsx(Select, { className: "dsd-zoom", label: messages.zoom, value: String(zoom), options: (ZOOMS.includes(zoom)
                                                     ? ZOOMS

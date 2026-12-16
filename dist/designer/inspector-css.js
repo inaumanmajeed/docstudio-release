@@ -100,7 +100,7 @@ export const INSPECTOR_CSS = `
 .dsd-panel:not(.dsd-insp)>h3{margin-inline:12px}
 .dsd-panel label:not(.dsd-check):not([for]){display:grid;gap:4px;margin-block-end:10px;color:var(--m);font-size:11.5px;font-weight:500}
 .dsd-panel label:not([for]) input:not([type=checkbox]),.dsd-panel label:not([for]) textarea{width:100%;min-width:0;color:var(--t);font-size:13px;font-weight:400}
-.dsd-panel:not(.dsd-insp) textarea{width:calc(100% - 24px);max-width:100%;box-sizing:border-box;min-height:120px;padding:8px;font:12px/1.5 ui-monospace,monospace}
+.dsd-panel:not(.dsd-insp) textarea{width:calc(100% - 24px);max-width:100%;box-sizing:border-box;min-height:120px;padding:8px;font:12px/1.5 var(--ds-font-mono)}
 .dsd-panel:not(.dsd-insp) input:not([type=checkbox]):not([type=color]){height:var(--ch,28px);min-height:0;padding-block:0}
 .dsd-panel:not(.dsd-insp) ul{padding-inline-start:18px}
 .dsd-panel:not(.dsd-insp)>[role=group],.dsd-panel:not(.dsd-insp)>ul>li{min-width:0}

@@ -1,6 +1,7 @@
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 import { useEffect, useId, useMemo, useState } from 'react';
 import { filterChoices, pathChoices } from './data-context.js';
+import { Icon } from './ui/icons.js';
 export function PathPicker(props) {
     const { value, scope } = props;
     const listId = useId();
@@ -37,7 +38,7 @@ export function PathPicker(props) {
             setQuery(value);
         }
     };
-    return (_jsxs("div", { className: "dsd-path", children: [_jsx("input", { type: "text", role: "combobox", "aria-label": props.label, "aria-expanded": open && shown.length > 0, "aria-controls": listId, "aria-autocomplete": "list", "aria-activedescendant": open && shown[active] !== undefined ? `${listId}-${String(active)}` : undefined, value: query, disabled: props.disabled, spellCheck: false, dir: "ltr", onChange: (event) => {
+    return (_jsxs("div", { className: "dsd-path", children: [_jsx(Icon, { name: "link", size: 12 }), _jsx("input", { type: "text", role: "combobox", "aria-label": props.label, "aria-expanded": open && shown.length > 0, "aria-controls": listId, "aria-autocomplete": "list", "aria-activedescendant": open && shown[active] !== undefined ? `${listId}-${String(active)}` : undefined, value: query, disabled: props.disabled, spellCheck: false, dir: "ltr", onChange: (event) => {
                     setQuery(event.target.value);
                     setOpen(true);
                     setActive(0);
