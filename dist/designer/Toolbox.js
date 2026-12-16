@@ -1,6 +1,7 @@
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 import { useDraggable } from '@dnd-kit/core';
 import { useDesigner, useEditorState } from './context.js';
+import { uniqueId } from './factory.js';
 import { resolveInsertTarget } from './insert-target.js';
 import { typeLabel } from './messages.js';
 import { Icon, typeIcon } from './ui/icons.js';
@@ -30,7 +31,44 @@ function ToolItem(props) {
     };
     return (_jsxs("button", { type: "button", ref: setNodeRef, className: "dsd-btn dsd-tool", disabled: ctx.readOnly, onClick: insert, "data-tool": props.type, ...attributes, ...listeners, children: [_jsx(Icon, { name: typeIcon(props.type), size: 16 }), _jsx("span", { children: label })] }));
 }
-const CONTENT = new Set(['text', 'image', 'divider', 'shape', 'pageNumber', 'qr', 'barcode']);
+function PresetToolItem(props) {
+    const ctx = useDesigner();
+    const state = useEditorState(ctx.editor);
+    const insert = () => {
+        const where = resolveInsertTarget(state.index, state.selection, ctx.targetRegion);
+        const node = { ...props.node, id: uniqueId(state.index, props.id, new Set()) };
+        const result = ctx.editor.execute({
+            kind: 'insert',
+            container: where.container,
+            ...(where.index === undefined ? {} : { index: where.index }),
+            node,
+        });
+        if (result.ok)
+            ctx.closeDrawers();
+        ctx.announce(result.ok
+            ? `${ctx.messages.inserted}: ${props.label}`
+            : `${ctx.messages.refused}: ${result.reason}`);
+    };
+    return (_jsxs("button", { type: "button", className: "dsd-btn dsd-tool", disabled: ctx.readOnly, onClick: insert, "data-preset": props.id, children: [_jsx(Icon, { name: props.icon, size: 16 }), _jsx("span", { children: props.label })] }));
+}
+const SIGNATURE_PRESET = {
+    type: 'image',
+    src: 'asset:signature',
+    alt: 'Signature',
+    width: 50,
+    height: 20,
+};
+const CONTENT = new Set([
+    'text',
+    'image',
+    'divider',
+    'shape',
+    'pageNumber',
+    'qr',
+    'barcode',
+    'fieldList',
+    'icon',
+]);
 const LAYOUT = new Set(['stack', 'row', 'grid', 'fixed', 'section']);
 const DATA = new Set(['table', 'repeater']);
 export function Toolbox() {
@@ -49,5 +87,5 @@ export function Toolbox() {
             items: types.filter((type) => !CONTENT.has(type) && !LAYOUT.has(type) && !DATA.has(type)),
         },
     ].filter((category) => category.items.length > 0);
-    return (_jsx("section", { className: "dsd-panel dsd-toolbox", "aria-label": ctx.messages.toolbox, children: _jsx(Group, { title: ctx.messages.toolbox, defaultOpen: true, children: categories.map((category) => (_jsx(Group, { title: category.label, children: _jsx("div", { className: "dsd-tools", children: category.items.map((type) => (_jsx(ToolItem, { type: type }, type))) }) }, category.label))) }) }));
+    return (_jsx("section", { className: "dsd-panel dsd-toolbox", "aria-label": ctx.messages.toolbox, children: _jsx(Group, { title: ctx.messages.toolbox, defaultOpen: true, children: categories.map((category) => (_jsx(Group, { title: category.label, children: _jsxs("div", { className: "dsd-tools", children: [category.items.map((type) => (_jsx(ToolItem, { type: type }, type))), category.label === ui.groupContent ? (_jsx(PresetToolItem, { id: "signature", label: ui.signature, icon: "signature", node: SIGNATURE_PRESET })) : null] }) }, category.label))) }) }));
 }

@@ -1,17 +1,17 @@
 {
   "name": "docstudio",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "A declarative visual document composition and rendering engine",
   "license": "MIT",
   "author": "Nauman Majeed",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/inaumanmajeed/docstudio.git"
+    "url": "git+https://github.com/inaumanmajeed/docstudio-release.git"
   },
   "bugs": {
-    "url": "https://github.com/inaumanmajeed/docstudio/issues"
+    "url": "https://github.com/inaumanmajeed/docstudio-release/issues"
   },
-  "homepage": "https://github.com/inaumanmajeed/docstudio#readme",
+  "homepage": "https://docstudio.nauman.live/",
   "keywords": [
     "document",
     "template",

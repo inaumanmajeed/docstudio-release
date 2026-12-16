@@ -198,6 +198,12 @@ export interface ContentMessages {
     readonly emptyState: string;
     readonly addEmptyText: string;
     readonly repeaterRows: string;
+    readonly fieldListItems: string;
+    readonly fieldListItem: string;
+    readonly itemLabel: string;
+    readonly itemValue: string;
+    readonly itemSpan: string;
+    readonly addItem: string;
 }
 export interface ActionMessages {
     readonly group: string;
@@ -243,6 +249,7 @@ export interface UiMessages {
     readonly groupLogic: string;
     readonly fixedPosition: string;
     readonly flowPosition: string;
+    readonly signature: string;
 }
 export interface Messages {
     readonly insp: Readonly<Record<string, string>>;

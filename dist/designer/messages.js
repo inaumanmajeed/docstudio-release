@@ -64,6 +64,12 @@ export const DEFAULT_CONTENT_MESSAGES = {
     emptyState: 'Empty state',
     addEmptyText: 'Add text to the empty state',
     repeaterRows: 'Rows in the sample data',
+    fieldListItems: 'Items',
+    fieldListItem: 'Item',
+    itemLabel: 'Label',
+    itemValue: 'Value',
+    itemSpan: 'Span',
+    addItem: 'Add item',
 };
 export const DEFAULT_TABLE_MESSAGES = {
     columns: 'Columns',
@@ -254,6 +260,7 @@ export const DEFAULT_UI_MESSAGES = {
     groupLogic: 'Logic',
     fixedPosition: 'Fixed',
     flowPosition: 'Flow',
+    signature: 'Signature',
 };
 export const DEFAULT_INSPECTOR_MESSAGES = {
     secContent: 'Content',
