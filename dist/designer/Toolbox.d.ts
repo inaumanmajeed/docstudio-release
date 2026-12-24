@@ -1,1 +1,3 @@
-export declare function Toolbox(): React.JSX.Element;
+export declare function Toolbox(props: {
+    readonly hidden?: boolean;
+}): React.JSX.Element;

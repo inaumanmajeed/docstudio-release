@@ -65,6 +65,11 @@ export function checkBindings(template, schema, options = {}) {
                 else if (resolved.kind === 'schema' && next.top) {
                     result = resolved;
                     reportType(node, resolved.schema, expectation);
+                    const rootComparable = node.base === 'root' ||
+                        (node.base === 'current' && node.parents === 0 && next.context.rows === undefined);
+                    if (rootComparable) {
+                        options.onResolved?.({ path: node.source, pointer: node.pointer });
+                    }
                 }
                 if (node.fallback !== undefined) {
                     pending.push({ node: node.fallback, context: next.context, top: false });

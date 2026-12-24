@@ -108,8 +108,16 @@ export interface TableMessages {
     readonly cellFormat: string;
     readonly templateNames: Readonly<Record<string, string>>;
     readonly templateHints: Readonly<Record<string, string>>;
+    readonly sessionChanged: string;
+    readonly cancelChanges: string;
+    readonly changesCancelled: string;
 }
 export interface LibraryMessages {
+    readonly placement: string;
+    readonly placeBody: string;
+    readonly placeHeader: string;
+    readonly placeFooter: string;
+    readonly areaHeight: string;
     readonly pinsTitle: string;
     readonly components: string;
     readonly newVersionOf: string;
@@ -146,6 +154,7 @@ export interface LibraryMessages {
     readonly publishedAs: string;
     readonly cannotPublish: string;
     readonly notesLabel: string;
+    readonly viewInDiagnostics: string;
     readonly tab: string;
     readonly search: string;
     readonly empty: string;
@@ -177,6 +186,15 @@ export interface MigrationMessages {
     readonly accepted: string;
     readonly pendingNote: string;
 }
+export interface HistoryMessages {
+    readonly tab: string;
+    readonly title: string;
+    readonly noHistory: string;
+    readonly revisionLabel: string;
+    readonly current: string;
+    readonly restore: string;
+    readonly restored: string;
+}
 export interface ContentMessages {
     readonly segments: string;
     readonly segment: string;
@@ -203,6 +221,7 @@ export interface ContentMessages {
     readonly itemLabel: string;
     readonly itemValue: string;
     readonly itemSpan: string;
+    readonly dragToReorder: string;
     readonly addItem: string;
 }
 export interface ActionMessages {
@@ -219,6 +238,10 @@ export interface ActionMessages {
     readonly submitted: string;
     readonly submitFailed: string;
     readonly submitting: string;
+    readonly retry: string;
+    readonly dismiss: string;
+    readonly conflictTitle: string;
+    readonly conflictBody: string;
 }
 export interface UiMessages {
     readonly togglePanelStart: string;
@@ -250,6 +273,32 @@ export interface UiMessages {
     readonly fixedPosition: string;
     readonly flowPosition: string;
     readonly signature: string;
+    readonly backToEditor: string;
+    readonly previewContext: string;
+    readonly diagnosticsPage: string;
+    readonly openFullScreen: string;
+    readonly viewElement: string;
+    readonly commandDrawer: string;
+    readonly dataPreview: string;
+    readonly noProblemsShort: string;
+    readonly spacer: string;
+    readonly pageBreak: string;
+    readonly dateStamp: string;
+    readonly lockElement: string;
+    readonly unlockElement: string;
+    readonly lockedElement: string;
+    readonly lockedHint: string;
+    readonly moreActions: string;
+    readonly crop: string;
+    readonly cropX: string;
+    readonly cropY: string;
+    readonly cropW: string;
+    readonly cropH: string;
+    readonly resetCrop: string;
+    readonly draftFound: string;
+    readonly restoreDraft: string;
+    readonly discardDraft: string;
+    readonly draftUnusable: string;
 }
 export interface Messages {
     readonly insp: Readonly<Record<string, string>>;
@@ -257,6 +306,7 @@ export interface Messages {
     readonly content: ContentMessages;
     readonly migration: MigrationMessages;
     readonly library: LibraryMessages;
+    readonly history: HistoryMessages;
     readonly actions: ActionMessages;
     readonly table: TableMessages;
     readonly expression: ExpressionMessages;
@@ -275,8 +325,35 @@ export interface Messages {
     readonly header: string;
     readonly footer: string;
     readonly body: string;
+    readonly subheader: string;
+    readonly regionShowAll: string;
+    readonly regionShowFirst: string;
+    readonly regionShowNotFirst: string;
+    readonly regionShowLast: string;
+    readonly regionShowNotLast: string;
+    readonly regionShowOdd: string;
+    readonly regionShowEven: string;
+    readonly assets: string;
+    readonly searchAssets: string;
+    readonly clearSearch: string;
+    readonly noAssets: string;
+    readonly noAssetsMatch: string;
+    readonly pages: string;
+    readonly noNamedNodes: string;
+    readonly bound: string;
+    readonly unbound: string;
+    readonly searchBindings: string;
+    readonly noBindingsMatch: string;
+    readonly missingBindingPaths: string;
+    readonly selectBindableElement: string;
+    readonly applyBinding: string;
+    readonly noSchemaForBindings: string;
     readonly noSelection: string;
     readonly noProblems: string;
+    readonly severityAll: string;
+    readonly severityErrors: string;
+    readonly severityWarnings: string;
+    readonly severityInfo: string;
     readonly apply: string;
     readonly revert: string;
     readonly zoom: string;
@@ -300,6 +377,9 @@ export interface Messages {
     readonly undone: string;
     readonly redone: string;
     readonly invalidJson: string;
+    readonly jsonValid: string;
+    readonly jsonOutline: string;
+    readonly jumpToNode: string;
     readonly applied: string;
     readonly dragHandle: string;
     readonly bindValue: string;
@@ -323,6 +403,7 @@ export declare const DEFAULT_EXPRESSION_MESSAGES: ExpressionMessages;
 export declare const DEFAULT_CONTENT_MESSAGES: ContentMessages;
 export declare const DEFAULT_TABLE_MESSAGES: TableMessages;
 export declare const DEFAULT_LIBRARY_MESSAGES: LibraryMessages;
+export declare const DEFAULT_HISTORY_MESSAGES: HistoryMessages;
 export declare const DEFAULT_MIGRATION_MESSAGES: MigrationMessages;
 export declare const DEFAULT_UI_MESSAGES: UiMessages;
 export declare const DEFAULT_INSPECTOR_MESSAGES: Readonly<Record<string, string>>;

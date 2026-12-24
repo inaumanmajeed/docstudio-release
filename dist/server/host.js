@@ -1,4 +1,4 @@
-import { compile, createDefaultRegistry, extractDependencies, isJsonValue, validateTemplate, } from '../core/index.js';
+import { compile, createDefaultRegistry, extractDependencies, isJsonValue, readPlacement, validateTemplate, } from '../core/index.js';
 import { resolverForDocument } from './asset-resolver.js';
 import { readBytes } from './http.js';
 export const DEFAULT_HOST_LIMITS = {
@@ -225,7 +225,13 @@ export function createHostHandler(options) {
                 sendError(response, 400, 'INVALID_TEMPLATE', 'the component is not valid', checked.diagnostics);
                 return;
             }
+            const placed = readPlacement(body['placement'], body['areaHeight']);
+            if (placed === undefined) {
+                sendError(response, 400, 'INVALID_VALUE', 'the placement is not valid');
+                return;
+            }
             reply(response, await storage.components.publish({
+                ...placed,
                 name: body['name'],
                 version: body['version'],
                 notes: body['notes'],

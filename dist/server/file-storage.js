@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { lstat, mkdir, readFile, readdir, realpath, rename, rm, stat, writeFile, } from 'node:fs/promises';
 import { join, sep } from 'node:path';
-import { cloneJson, compareVersions, isJsonValue, parseVersion, } from '../core/index.js';
+import { cloneJson, compareVersions, isJsonValue, parseVersion, placementOf, readPlacement, } from '../core/index.js';
 import { checkAsset, checkComponentName, checkId, checkPublish, checkTemplate, checkVersion, DEFAULT_STORAGE_LIMITS, failure, STORAGE_ID, success, } from './storage.js';
 const DEFAULT_OPERATIONS = {
     writeFile: (path, data) => writeFile(path, data, { flag: 'wx' }),
@@ -12,6 +12,7 @@ const IO = 'the storage operation failed';
 const DAMAGED = 'the stored value is damaged';
 const FILE_NAME = new RegExp(`^(${STORAGE_ID.source.slice(1, -1)})\\.json$`);
 const VERSION_FILE = /^([0-9]+\.[0-9]+\.[0-9]+)\.json$/;
+const REVISION_FILE = /^(0|[1-9][0-9]*)\.json$/;
 function isRecord(value) {
     return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -25,9 +26,10 @@ export async function createFileStorage(options) {
     await mkdir(options.directory, { recursive: true });
     const base = await realpath(options.directory);
     const templatesDir = join(base, 'templates');
+    const historyDir = join(base, 'template-history');
     const componentsDir = join(base, 'components');
     const assetsDir = join(base, 'assets');
-    for (const directory of [templatesDir, componentsDir, assetsDir]) {
+    for (const directory of [templatesDir, historyDir, componentsDir, assetsDir]) {
         await mkdir(directory, { recursive: true });
         const real = await realpath(directory);
         if (real !== directory)
@@ -120,6 +122,23 @@ export async function createFileStorage(options) {
             template: value['template'],
         });
     };
+    const readRevisionFile = async (id, revision) => {
+        const raw = await readJson(join(historyDir, id, `${String(revision)}.json`), maxFileBytes);
+        if (!raw.ok)
+            return raw;
+        const value = raw.value;
+        if (!isRecord(value) ||
+            typeof value['revision'] !== 'number' ||
+            typeof value['updatedAt'] !== 'string' ||
+            !isJsonValue(value['template'])) {
+            return failure('IO_ERROR', DAMAGED);
+        }
+        return success({
+            revision: value['revision'],
+            updatedAt: value['updatedAt'],
+            template: value['template'],
+        });
+    };
     const readComponentFile = async (name, version) => {
         const raw = await readJson(join(componentsDir, name, `${version}.json`), maxFileBytes);
         if (!raw.ok)
@@ -132,7 +151,11 @@ export async function createFileStorage(options) {
             !isJsonValue(value['template'])) {
             return failure('IO_ERROR', DAMAGED);
         }
+        const placed = readPlacement(value['placement'], value['areaHeight']);
+        if (placed === undefined)
+            return failure('IO_ERROR', DAMAGED);
         return success({
+            ...placed,
             name,
             version,
             hash: value['hash'],
@@ -217,7 +240,16 @@ export async function createFileStorage(options) {
                         updatedAt: stored.updatedAt,
                         template: stored.template,
                     });
-                    return (await atomicWrite(join(templatesDir, `${id}.json`), body))
+                    if (!(await atomicWrite(join(templatesDir, `${id}.json`), body))) {
+                        return failure('IO_ERROR', IO);
+                    }
+                    try {
+                        await mkdir(join(historyDir, id), { recursive: true });
+                    }
+                    catch {
+                        return failure('IO_ERROR', IO);
+                    }
+                    return (await atomicWrite(join(historyDir, id, `${String(stored.revision)}.json`), body))
                         ? success(stored)
                         : failure('IO_ERROR', IO);
                 });
@@ -232,11 +264,54 @@ export async function createFileStorage(options) {
                         return failure('NOT_FOUND', 'the template was not found');
                     try {
                         await ops.rm(path);
+                        await rm(join(historyDir, id), { recursive: true, force: true });
                         return success(null);
                     }
                     catch {
                         return failure('IO_ERROR', IO);
                     }
+                });
+            },
+            async history(id) {
+                const checked = checkId(id);
+                if (!checked.ok)
+                    return checked;
+                let names;
+                try {
+                    names = (await readdir(join(historyDir, id))).sort((a, b) => {
+                        const left = REVISION_FILE.exec(a)?.[1];
+                        const right = REVISION_FILE.exec(b)?.[1];
+                        return Number(left ?? 0) - Number(right ?? 0);
+                    });
+                }
+                catch (error) {
+                    return isMissing(error)
+                        ? failure('NOT_FOUND', 'the template was not found')
+                        : failure('IO_ERROR', IO);
+                }
+                const list = [];
+                for (const file of names) {
+                    const match = REVISION_FILE.exec(file)?.[1];
+                    if (match === undefined)
+                        continue;
+                    const read = await readRevisionFile(id, Number(match));
+                    if (read.ok)
+                        list.push({ id, revision: read.value.revision, updatedAt: read.value.updatedAt });
+                }
+                return success(list);
+            },
+            async getRevision(id, revision) {
+                const checked = checkId(id);
+                if (!checked.ok)
+                    return checked;
+                const read = await readRevisionFile(id, revision);
+                if (!read.ok)
+                    return read;
+                return success({
+                    id,
+                    revision: read.value.revision,
+                    updatedAt: read.value.updatedAt,
+                    template: read.value.template,
                 });
             },
         },
@@ -264,6 +339,7 @@ export async function createFileStorage(options) {
                                     hash: read.value.hash,
                                     notes: read.value.notes,
                                     publishedAt: read.value.publishedAt,
+                                    ...placementOf(read.value),
                                 });
                             }
                         }
@@ -316,12 +392,14 @@ export async function createFileStorage(options) {
                         hash: checked.value.hash,
                         notes: request.notes,
                         publishedAt: request.publishedAt,
+                        ...placementOf(request),
                         template: cloneJson(checked.value.template),
                     };
                     const body = JSON.stringify({
                         hash: stored.hash,
                         notes: stored.notes,
                         publishedAt: stored.publishedAt,
+                        ...placementOf(stored),
                         template: stored.template,
                     });
                     return (await atomicWrite(path, body)) ? success(stored) : failure('IO_ERROR', IO);

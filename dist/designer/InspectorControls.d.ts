@@ -21,3 +21,9 @@ export declare function TextAlignControl(props: {
     readonly disabled: boolean;
     readonly onCommit: (value: JsonValue | undefined) => void;
 }): React.JSX.Element;
+export declare function GridColumnsEditor(props: {
+    readonly value: JsonValue | undefined;
+    readonly disabled: boolean;
+    readonly onCommit: (value: readonly (number | string)[]) => void;
+    readonly maxMm: number;
+}): React.JSX.Element;

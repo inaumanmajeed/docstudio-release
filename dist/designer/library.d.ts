@@ -1,8 +1,8 @@
-import { type ComponentStore, type JsonValue } from '../core/index.js';
+import { type ComponentStore, type JsonValue, type PlacementInfo } from '../core/index.js';
 export type Bump = 'major' | 'minor' | 'patch';
 export declare const COMPONENT_NAME: RegExp;
 export declare const MAX_NOTES = 1000;
-export interface PublishedComponent {
+export interface PublishedComponent extends PlacementInfo {
     readonly name: string;
     readonly version: string;
     readonly template: JsonValue;
@@ -10,7 +10,7 @@ export interface PublishedComponent {
     readonly notes: string;
     readonly publishedAt: string;
 }
-export interface VersionInfo {
+export interface VersionInfo extends PlacementInfo {
     readonly version: string;
     readonly hash: string;
     readonly notes: string;
@@ -20,7 +20,7 @@ export interface ComponentSummary {
     readonly name: string;
     readonly versions: readonly VersionInfo[];
 }
-export interface PublishRequest {
+export interface PublishRequest extends PlacementInfo {
     readonly name: string;
     readonly version: string;
     readonly template: JsonValue;
@@ -38,6 +38,7 @@ export interface ComponentLibrary {
     list(): readonly ComponentSummary[];
     get(name: string, version: string): PublishedComponent | undefined;
     publish(request: PublishRequest): PublishOutcome;
+    load?(name: string, version: string): Promise<void>;
 }
 export declare function contentHash(value: JsonValue): string | undefined;
 export declare function bumpVersion(version: string | undefined, bump: Bump): string;

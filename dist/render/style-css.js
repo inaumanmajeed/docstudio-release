@@ -26,6 +26,12 @@ const EDGE = {
     bottom: 'block-end',
     start: 'inline-start',
 };
+const CORNERS = [
+    ['topStart', 'start-start'],
+    ['topEnd', 'start-end'],
+    ['bottomEnd', 'end-end'],
+    ['bottomStart', 'end-start'],
+];
 function hasSides(value) {
     return SIDES.some((side) => value[side] !== undefined);
 }
@@ -47,6 +53,11 @@ function border(value) {
     const radius = length(value.radius, 'mm', 0, 1000);
     if (radius !== undefined)
         parts.push(`border-radius:${radius}`);
+    for (const [corner, property] of CORNERS) {
+        const size = length(value.corners?.[corner], 'mm', 0, 1000);
+        if (size !== undefined)
+            parts.push(`border-${property}-radius:${size}`);
+    }
     return parts.length === 0 ? undefined : parts.join(';');
 }
 export function borderLine(own, base, side) {

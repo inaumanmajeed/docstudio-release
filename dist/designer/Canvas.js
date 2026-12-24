@@ -1,8 +1,11 @@
 import { jsx as _jsx, Fragment as _Fragment, jsxs as _jsxs } from "react/jsx-runtime";
+import { DEFAULT_AREA_HEIGHT } from '../core/index.js';
 import { useDraggable, useDroppable } from '@dnd-kit/core';
 import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, } from 'react';
 import { BindPopover } from './BindPopover.js';
-import { buildCanvasHtml, FRAME_CSP } from './canvas-html.js';
+import { BottomDrawer } from './BottomDrawer.js';
+import { buildCanvasHtml, framePolicy } from './canvas-html.js';
+import { useDocumentStyling } from './styling.js';
 import { useDesigner, useEditorState } from './context.js';
 import { FrameEditor } from './FrameEditor.js';
 import { roundMm } from './frame-math.js';
@@ -11,6 +14,7 @@ import { cellPositionAt, columnBoxesOf, elementIdAt, measureDocument, scrollSize
 import { scopeFor } from './data-context.js';
 import { PREVIEW_INSTANCE } from './canvas-html.js';
 import { libraryStore } from './library.js';
+import { assetResolverFor } from './asset-resolver.js';
 import { visibleColumns } from './table-map.js';
 import { isJsonObject, mapRdtId } from './model.js';
 import { EmptyState } from './ui/primitives.js';
@@ -85,7 +89,14 @@ export function Canvas() {
     const previewPrefix = editor.component ? PREVIEW_INSTANCE : undefined;
     const prefixRef = useRef(previewPrefix);
     prefixRef.current = previewPrefix;
+    const assetResolver = useMemo(() => {
+        const assets = ctx.assets;
+        return assets === undefined ? undefined : assetResolverFor(assets);
+    }, [ctx.assets]);
+    const styling = useDocumentStyling();
     const output = useMemo(() => buildCanvasHtml({
+        ...(styling.config === undefined ? {} : { config: styling.config }),
+        fonts: styling.fonts,
         template: ctx.previewTemplate ?? deferred,
         data: ctx.canvasData,
         target,
@@ -93,9 +104,13 @@ export function Canvas() {
         limits: editor.limits,
         ...(editor.component ? { componentDocument: deferredDocument } : {}),
         ...(ctx.sampleProps === undefined ? {} : { sampleProps: ctx.sampleProps }),
+        ...(ctx.publishPlacement.placement === 'footer'
+            ? { previewFooterHeight: ctx.publishPlacement.areaHeight ?? DEFAULT_AREA_HEIGHT }
+            : {}),
         ...(ctx.library === undefined ? {} : { components: libraryStore(ctx.library) }),
         ...(ctx.migrations === undefined ? {} : { migrations: ctx.migrations }),
         ...(ctx.formatters === undefined ? {} : { formatters: ctx.formatters }),
+        ...(assetResolver === undefined ? {} : { assetResolver }),
     }), [
         deferred,
         ctx.previewTemplate,
@@ -109,6 +124,9 @@ export function Canvas() {
         deferredDocument,
         editor.component,
         ctx.sampleProps,
+        ctx.publishPlacement,
+        assetResolver,
+        styling,
     ]);
     const hostRef = useRef(null);
     const stageRef = useRef(null);
@@ -165,7 +183,7 @@ export function Canvas() {
             return undefined;
         const frame = host.ownerDocument.createElement('iframe');
         frame.setAttribute('sandbox', 'allow-same-origin');
-        frame.setAttribute('csp', FRAME_CSP);
+        frame.setAttribute('csp', framePolicy(styling.fonts.sources));
         frame.setAttribute('aria-label', messages.canvas);
         frame.tabIndex = -1;
         frame.style.width = `${String(DEFAULT_PAGE_WIDTH)}px`;
@@ -197,6 +215,7 @@ export function Canvas() {
                 }
                 else {
                     editor.select([id]);
+                    ctx.openInspector();
                     const position = cellPositionAt(event.target);
                     if (position !== undefined)
                         selectCellRef.current(id, position);
@@ -502,10 +521,10 @@ export function Canvas() {
                     overflowY: size.h * zoom + 92 <= metrics.height + 2 ? 'hidden' : 'auto',
                 }, "data-drop": ctx.dragging && drop !== undefined ? (drop.ok ? 'ok' : 'refused') : undefined, children: [target !== 'screen' && hasRegionContent(state.document) ? (_jsx("div", { className: "dsd-note", role: "status", "data-testid": "margin-note", children: messages.ui.marginNote })) : null, ctx.truncations.length > 0 ? (_jsxs("div", { className: "dsd-note", role: "status", "data-testid": "canvas-truncated", children: [messages.canvasTruncated, ' ', ctx.truncations
                                 .map((entry) => `${entry.path} (${String(entry.shown)} of ${String(entry.total)})`)
-                                .join(', ')] })) : null, ctx.dragging && drop?.ok === false ? (_jsx("div", { className: "dsd-drop-hint", role: "status", children: messages.ui.dropInside })) : null, _jsx("div", { style: { width: size.w * zoom, height: size.h * zoom }, children: _jsxs("div", { ref: stageRef, className: "dsd-stage", style: { transform: `scale(${String(zoom)})` }, children: [_jsx("div", { ref: hostRef }), _jsxs("div", { className: "dsd-overlay", "data-testid": "overlay", children: [isEmptyDocument(state.document) ? (_jsx("div", { className: "dsd-canvas-empty", children: _jsx(EmptyState, { icon: "layers", title: messages.ui.emptyCanvasTitle, hint: messages.ui.emptyCanvasHint }) })) : null, columnBoxes === undefined ? null : (_jsxs(_Fragment, { children: [_jsx("div", { className: "dsd-col-band", style: boxStyle(columnBoxes.band) }), _jsx("div", { className: "dsd-col-sel", "data-testid": "column-overlay", "data-column": columnSelection?.columnId, style: boxStyle(columnBoxes.header) })] })), hoverBoxes.map((box, i) => (_jsx("div", { className: "dsd-hover", style: boxStyle(box) }, `h${String(i)}`))), frameEditor === undefined
+                                .join(', ')] })) : null, ctx.dragging && drop?.ok === false ? (_jsx("div", { className: "dsd-drop-hint", role: "status", children: messages.ui.dropInside })) : null, _jsx("div", { style: { width: size.w * zoom, height: size.h * zoom }, children: _jsxs("div", { ref: stageRef, className: "dsd-stage", style: { transform: `scale(${String(zoom)})` }, children: [_jsx("div", { ref: hostRef }), _jsxs("div", { className: "dsd-overlay", "data-testid": "overlay", children: [isEmptyDocument(state.document) && !hasRegionContent(state.document) ? (_jsx("div", { className: "dsd-canvas-empty", children: _jsx(EmptyState, { icon: "layers", title: messages.ui.emptyCanvasTitle, hint: messages.ui.emptyCanvasHint }) })) : null, columnBoxes === undefined ? null : (_jsxs(_Fragment, { children: [_jsx("div", { className: "dsd-col-band", style: boxStyle(columnBoxes.band) }), _jsx("div", { className: "dsd-col-sel", "data-testid": "column-overlay", "data-column": columnSelection?.columnId, style: boxStyle(columnBoxes.header) })] })), hoverBoxes.map((box, i) => (_jsx("div", { className: "dsd-hover", style: boxStyle(box) }, `h${String(i)}`))), frameEditor === undefined
                                             ? selectedBoxes.map(({ id, box }, i) => (_jsx("div", { className: "dsd-sel", "data-selected": id, style: boxStyle(box) }, `${id}${String(i)}`)))
                                             : frameEditor, frameEditor === undefined &&
                                             only !== undefined &&
                                             firstBox !== undefined &&
-                                            !ctx.readOnly ? (_jsx(MoveHandle, { id: only, box: firstBox, label: messages.dragHandle, bindable: onlyEntry?.type === 'text' })) : null, drop?.ok === true ? (_jsx("div", { className: "dsd-indicator", "data-testid": "drop-indicator", style: boxStyle(drop.indicator) })) : null] })] }) })] })] }));
+                                            !ctx.readOnly ? (_jsx(MoveHandle, { id: only, box: firstBox, label: messages.dragHandle, bindable: onlyEntry?.type === 'text' })) : null, drop?.ok === true ? (_jsx("div", { className: "dsd-indicator", "data-testid": "drop-indicator", style: boxStyle(drop.indicator) })) : null] })] }) })] }), _jsx(BottomDrawer, {})] }));
 }

@@ -1,5 +1,6 @@
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-runtime";
 import { useState } from 'react';
+import { DndContext, PointerSensor, useDraggable, useDroppable, useSensor, useSensors, } from '@dnd-kit/core';
 import { isFunctionName, isJsonValue, } from '../core/index.js';
 import { useDesigner } from './context.js';
 import { pathChoices } from './data-context.js';
@@ -10,6 +11,7 @@ import { previewEnvironment, previewExpression } from './expression-preview.js';
 import { insertItem, moveItem, removeItem, replaceItem, summarizeSegment } from './list-edit.js';
 import { isJsonObject } from './model.js';
 import { StyleProps } from './StyleProps.js';
+import { Icon } from './ui/icons.js';
 import { IconButton } from './ui/primitives.js';
 function useNodeSetter(entry) {
     const ctx = useDesigner();
@@ -143,12 +145,51 @@ function labelText(label) {
     const first = segments[0];
     return typeof first === 'string' ? first : '';
 }
+function dragIndex(value) {
+    if (typeof value !== 'object' || value === null)
+        return undefined;
+    const index = Reflect.get(value, 'index');
+    return typeof index === 'number' ? index : undefined;
+}
+function FieldListRow(props) {
+    const ctx = useDesigner();
+    const t = ctx.messages.content;
+    const object = isJsonObject(props.item) ? props.item : {};
+    const rawValue = object['value'];
+    const value = isExpr(rawValue) ? rawValue : '';
+    const span = typeof object['span'] === 'number' ? object['span'] : undefined;
+    const draggable = useDraggable({
+        id: `field-list-item-${String(props.index)}`,
+        data: { index: props.index },
+        disabled: ctx.readOnly,
+    });
+    const droppable = useDroppable({
+        id: `field-list-slot-${String(props.index)}`,
+        data: { index: props.index },
+    });
+    return (_jsxs("li", { ref: droppable.setNodeRef, "data-item": props.index, className: droppable.isOver ? 'dsd-drop-over' : undefined, children: [_jsxs("div", { className: "dsd-segment-row", children: [_jsx("button", { ref: draggable.setNodeRef, type: "button", className: "dsd-ibtn dsd-grip-handle", "aria-label": `${t.dragToReorder} ${String(props.index + 1)}`, disabled: ctx.readOnly, ...draggable.attributes, ...draggable.listeners, children: _jsx(Icon, { name: "grip", size: 14 }) }), _jsx("input", { type: "text", "aria-label": `${t.itemLabel} ${String(props.index + 1)}`, value: labelText(object['label']), disabled: ctx.readOnly, onChange: (event) => {
+                            props.patchItem(props.index, { label: [event.target.value] });
+                        } }), _jsx("input", { type: "number", min: 1, max: 12, "aria-label": `${t.itemSpan} ${String(props.index + 1)}`, value: span ?? '', disabled: ctx.readOnly, onChange: (event) => {
+                            const next = Number(event.target.value);
+                            props.patchItem(props.index, { span: Number.isFinite(next) && next > 0 ? next : 1 });
+                        } }), _jsx(IconButton, { icon: "arrowUp", label: `${t.moveUp} ${String(props.index + 1)}`, disabled: ctx.readOnly || props.index === 0, onClick: () => {
+                            props.moveTo(props.index, props.index - 1);
+                        } }), _jsx(IconButton, { icon: "arrowDown", label: `${t.moveDown} ${String(props.index + 1)}`, disabled: ctx.readOnly || props.index === props.count - 1, onClick: () => {
+                            props.moveTo(props.index, props.index + 1);
+                        } }), _jsx(IconButton, { icon: "trash", label: `${t.remove} ${String(props.index + 1)}`, disabled: ctx.readOnly || props.count <= 1, onClick: () => {
+                            props.remove(props.index);
+                        } })] }), _jsx(ExpressionEditor, { label: `${t.itemValue} ${String(props.index + 1)}`, value: value, scope: props.scope, purpose: "value", disabled: ctx.readOnly, onChange: (next) => {
+                    if (isJsonValue(next))
+                        props.patchItem(props.index, { value: next });
+                } })] }, typeof object['id'] === 'string' ? object['id'] : props.index));
+}
 export function FieldListEditor(props) {
     const ctx = useDesigner();
     const t = ctx.messages.content;
     const set = useNodeSetter(props.entry);
     const raw = props.entry.node['items'];
     const items = Array.isArray(raw) ? raw : [];
+    const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
     const commit = (next) => {
         set('items', [...next]);
     };
@@ -157,27 +198,19 @@ export function FieldListEditor(props) {
         const base = isJsonObject(current) ? current : {};
         commit(replaceItem(items, index, { ...base, ...patch }));
     };
-    return (_jsxs("div", { className: "dsd-fieldlist-items", role: "group", "aria-label": t.fieldListItems, children: [_jsx("h3", { children: t.fieldListItems }), _jsx("ol", { className: "dsd-segment-list", "aria-label": t.fieldListItems, children: items.map((item, index) => {
-                    const object = isJsonObject(item) ? item : {};
-                    const rawValue = object['value'];
-                    const value = isExpr(rawValue) ? rawValue : '';
-                    const span = typeof object['span'] === 'number' ? object['span'] : undefined;
-                    return (_jsxs("li", { "data-item": index, children: [_jsxs("div", { className: "dsd-segment-row", children: [_jsx("input", { type: "text", "aria-label": `${t.itemLabel} ${String(index + 1)}`, value: labelText(object['label']), disabled: ctx.readOnly, onChange: (event) => {
-                                            patchItem(index, { label: [event.target.value] });
-                                        } }), _jsx("input", { type: "number", min: 1, max: 12, "aria-label": `${t.itemSpan} ${String(index + 1)}`, value: span ?? '', disabled: ctx.readOnly, onChange: (event) => {
-                                            const next = Number(event.target.value);
-                                            patchItem(index, { span: Number.isFinite(next) && next > 0 ? next : 1 });
-                                        } }), _jsx(IconButton, { icon: "arrowUp", label: `${t.moveUp} ${String(index + 1)}`, disabled: ctx.readOnly || index === 0, onClick: () => {
-                                            commit(moveItem(items, index, index - 1));
-                                        } }), _jsx(IconButton, { icon: "arrowDown", label: `${t.moveDown} ${String(index + 1)}`, disabled: ctx.readOnly || index === items.length - 1, onClick: () => {
-                                            commit(moveItem(items, index, index + 1));
-                                        } }), _jsx(IconButton, { icon: "trash", label: `${t.remove} ${String(index + 1)}`, disabled: ctx.readOnly || items.length <= 1, onClick: () => {
-                                            commit(removeItem(items, index));
-                                        } })] }), _jsx(ExpressionEditor, { label: `${t.itemValue} ${String(index + 1)}`, value: value, scope: props.scope, purpose: "value", disabled: ctx.readOnly, onChange: (next) => {
-                                    if (isJsonValue(next))
-                                        patchItem(index, { value: next });
-                                } })] }, typeof object['id'] === 'string' ? object['id'] : index));
-                }) }), _jsx("div", { className: "dsd-add-row", children: _jsx("button", { type: "button", className: "dsd-btn", disabled: ctx.readOnly || items.length >= 100, onClick: () => {
+    const moveTo = (index, to) => {
+        commit(moveItem(items, index, to));
+    };
+    const onDragEnd = (event) => {
+        const from = dragIndex(event.active.data.current);
+        const to = dragIndex(event.over?.data.current);
+        if (from === undefined || to === undefined || from === to)
+            return;
+        moveTo(from, to);
+    };
+    return (_jsxs("div", { className: "dsd-fieldlist-items", role: "group", "aria-label": t.fieldListItems, children: [_jsx("h3", { children: t.fieldListItems }), _jsx(DndContext, { sensors: sensors, onDragEnd: onDragEnd, children: _jsx("ol", { className: "dsd-segment-list", "aria-label": t.fieldListItems, children: items.map((item, index) => (_jsx(FieldListRow, { item: item, index: index, count: items.length, scope: props.scope, patchItem: patchItem, remove: (target) => {
+                            commit(removeItem(items, target));
+                        }, moveTo: moveTo }, isJsonObject(item) && typeof item['id'] === 'string' ? item['id'] : index))) }) }), _jsx("div", { className: "dsd-add-row", children: _jsx("button", { type: "button", className: "dsd-btn", disabled: ctx.readOnly || items.length >= 100, onClick: () => {
                         commit(insertItem(items, {
                             id: uniqueItemId(items),
                             label: [`${t.fieldListItem} ${String(items.length + 1)}`],

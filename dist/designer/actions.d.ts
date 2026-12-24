@@ -17,6 +17,9 @@ export interface ActionHandlers {
     readonly onPrint?: (payload: DocumentPayload) => void;
     readonly onSubmit?: (payload: DocumentPayload) => void | Promise<void>;
 }
+export declare class SubmitConflictError extends Error {
+    readonly name = "SubmitConflictError";
+}
 export type ActionName = 'view' | 'print' | 'submit';
 export interface ResolvedAction {
     readonly name: ActionName;

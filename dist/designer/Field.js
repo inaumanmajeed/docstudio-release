@@ -5,7 +5,10 @@ import {} from './data-context.js';
 import { ExpressionEditor } from './ExpressionEditor.js';
 import { isExpr } from './expression-edit.js';
 import { Select } from './ui/Select.js';
+import { lengthSpec, lengthText, parseLengthValue } from './length-field.js';
 import { parseFieldValue } from './schema-fields.js';
+import { useUnit } from './units-context.js';
+import { LENGTH_UNITS, isLengthUnit } from './units.js';
 export function formatValue(value) {
     if (value === undefined)
         return '';
@@ -28,7 +31,14 @@ function roundStep(value) {
 }
 function FieldBase(props) {
     const { spec, prefix } = props;
-    const shown = formatValue(props.value);
+    const { unit, setUnit } = useUnit();
+    const length = props.unit === 'mm';
+    const bounds = length ? lengthSpec(spec, unit) : spec;
+    const inUnit = (value) => (length ? lengthText(value, unit) : value);
+    const shown = formatValue(props.value === undefined ? undefined : inUnit(props.value));
+    const placeholder = length && props.placeholder !== undefined && Number.isFinite(Number(props.placeholder))
+        ? formatValue(inUnit(Number(props.placeholder)))
+        : props.placeholder;
     const [draft, setDraft] = useState(shown);
     const [error, setError] = useState(undefined);
     useEffect(() => {
@@ -39,7 +49,7 @@ function FieldBase(props) {
     const numeric = spec.kind === 'number' || spec.kind === 'integer';
     const change = (input) => {
         setDraft(input);
-        const parsed = parseFieldValue(spec, input);
+        const parsed = length ? parseLengthValue(spec, input, unit) : parseFieldValue(spec, input);
         if (!parsed.ok) {
             setError(parsed.message);
             return;
@@ -100,24 +110,28 @@ function FieldBase(props) {
     else {
         const input = (_jsx("input", { ...common, type: "text", inputMode: numeric || spec.kind === 'size' ? 'decimal' : 'text', ...(props.mixed === true
                 ? { placeholder: 'Mixed' }
-                : props.placeholder === undefined
+                : placeholder === undefined
                     ? {}
-                    : { placeholder: props.placeholder }), value: draft, onKeyDown: numeric
+                    : { placeholder }), value: draft, onKeyDown: numeric
                 ? (event) => {
                     if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')
                         return;
                     event.preventDefault();
                     const current = Number.parseFloat(draft);
                     const base = Number.isNaN(current) ? 0 : current;
-                    const next = base + (event.key === 'ArrowUp' ? 1 : -1) * stepFor(event);
-                    const bounded = Math.max(spec.min ?? -Infinity, Math.min(spec.max ?? Infinity, next));
+                    const scale = length && unit === 'in' ? 0.1 : 1;
+                    const next = base + (event.key === 'ArrowUp' ? 1 : -1) * stepFor(event) * scale;
+                    const bounded = Math.max(bounds.min ?? -Infinity, Math.min(bounds.max ?? Infinity, next));
                     change(roundStep(bounded));
                 }
                 : undefined, onChange: (event) => {
                 change(event.target.value);
             } }));
         control =
-            props.unit === undefined ? (input) : (_jsxs("div", { className: "dsd-unit", "data-invalid": invalid, children: [input, _jsx("span", { "aria-hidden": "true", children: props.unit })] }));
+            props.unit === undefined ? (input) : (_jsxs("div", { className: "dsd-unit", "data-invalid": invalid, children: [input, _jsx(Select, { className: "dsd-unit-select", label: `${props.label} unit`, value: unit, disabled: props.disabled, options: LENGTH_UNITS.map((choice) => ({ value: choice, label: choice })), onChange: (next) => {
+                            if (isLengthUnit(next))
+                                setUnit(next);
+                        } })] }));
     }
     const message = error === undefined ? null : (_jsx("span", { className: "dsd-error", role: "alert", children: error }));
     const hint = props.hint === undefined || invalid ? null : (_jsx("span", { className: "dsd-hint-text", children: props.hint }));

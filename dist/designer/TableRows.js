@@ -1,5 +1,5 @@
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { isJsonValue } from '../core/index.js';
 import { useDesigner } from './context.js';
 import { ExpressionEditor } from './ExpressionEditor.js';
@@ -23,6 +23,7 @@ export function TableRows(props) {
     const { columns, rows, onChange } = props;
     const [open, setOpen] = useState(undefined);
     const [shown, setShown] = useState(VISIBLE_ROWS);
+    const containerRef = useRef(null);
     const toggle = (next) => {
         setOpen((previous) => {
             const same = previous?.kind === next.kind &&
@@ -31,7 +32,20 @@ export function TableRows(props) {
             return same ? undefined : next;
         });
     };
-    return (_jsxs("div", { className: "dsd-brows", "data-testid": "table-rows", children: [rows.length === 0 ? _jsx("p", { className: "dsd-hint", children: t.noBodyRows }) : null, rows.slice(0, shown).map((row, r) => {
+    const focus = ctx.tableRowFocus;
+    const focusedRow = focus !== undefined && focus.tableId === props.entryId && focus.kind === 'body'
+        ? focus.index
+        : undefined;
+    useEffect(() => {
+        if (focusedRow === undefined)
+            return;
+        if (focusedRow >= shown)
+            setShown(focusedRow + VISIBLE_ROWS);
+        containerRef.current
+            ?.querySelector(`[data-body-row="${String(focusedRow)}"]`)
+            ?.scrollIntoView({ block: 'nearest' });
+    }, [focusedRow, shown]);
+    return (_jsxs("div", { className: "dsd-brows", "data-testid": "table-rows", ref: containerRef, children: [rows.length === 0 ? _jsx("p", { className: "dsd-hint", children: t.noBodyRows }) : null, rows.slice(0, shown).map((row, r) => {
                 if (!isJsonObject(row))
                     return null;
                 const rn = String(r + 1);
@@ -39,7 +53,7 @@ export function TableRows(props) {
                 const rowOpen = open?.kind === 'row' && open.row === r;
                 const cellOpen = open?.kind === 'cell' && open.row === r ? open.cell : undefined;
                 let used = 0;
-                return (_jsxs("fieldset", { className: "dsd-brow", "data-body-row": r, children: [_jsx("legend", { children: `${t.bodyRow} ${rn}` }), _jsxs("div", { className: "dsd-brow-tools", children: [_jsx("button", { type: "button", className: "dsd-btn", "aria-label": `${t.moveBodyRowUp} ${rn}`, disabled: ctx.readOnly || r === 0, onClick: () => {
+                return (_jsxs("fieldset", { className: "dsd-brow", "data-body-row": r, "data-row-focused": r === focusedRow ? 'true' : undefined, children: [_jsx("legend", { children: `${t.bodyRow} ${rn}` }), _jsxs("div", { className: "dsd-brow-tools", children: [_jsx("button", { type: "button", className: "dsd-btn", "aria-label": `${t.moveBodyRowUp} ${rn}`, disabled: ctx.readOnly || r === 0, onClick: () => {
                                         onChange(moveItemsRow(rows, r, r - 1));
                                     }, children: t.moveUp }), _jsx("button", { type: "button", className: "dsd-btn", "aria-label": `${t.moveBodyRowDown} ${rn}`, disabled: ctx.readOnly || r === rows.length - 1, onClick: () => {
                                         onChange(moveItemsRow(rows, r, r + 1));

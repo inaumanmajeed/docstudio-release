@@ -1,4 +1,4 @@
-import { cloneJson, compareVersions, parseVersion } from '../core/index.js';
+import { cloneJson, compareVersions, parseVersion, placementOf } from '../core/index.js';
 import { checkAsset, checkId, checkPublish, checkTemplate, checkComponentName, checkVersion, DEFAULT_STORAGE_LIMITS, failure, success, } from './storage.js';
 function deepFreeze(value) {
     if (typeof value === 'object' && value !== null && !ArrayBuffer.isView(value)) {
@@ -17,6 +17,7 @@ export function createMemoryStorage(options = {}) {
     const limits = { ...DEFAULT_STORAGE_LIMITS, ...options.limits };
     const now = options.now ?? (() => new Date().toISOString());
     const templates = new Map();
+    const templateHistory = new Map();
     const components = new Map();
     const assets = new Map();
     return {
@@ -58,13 +59,43 @@ export function createMemoryStorage(options = {}) {
                     template: deepFreeze(cloneJson(checked.value)),
                 };
                 templates.set(id, stored);
+                const kept = templateHistory.get(id) ?? [];
+                kept.push(stored);
+                templateHistory.set(id, kept);
                 return Promise.resolve(success({ ...stored, template: cloneJson(stored.template) }));
             },
             delete(id) {
                 const checked = checkId(id);
                 if (!checked.ok)
                     return Promise.resolve(checked);
-                return Promise.resolve(templates.delete(id) ? success(null) : failure('NOT_FOUND', 'the template was not found'));
+                if (!templates.delete(id))
+                    return Promise.resolve(failure('NOT_FOUND', 'the template was not found'));
+                templateHistory.delete(id);
+                return Promise.resolve(success(null));
+            },
+            history(id) {
+                const checked = checkId(id);
+                if (!checked.ok)
+                    return Promise.resolve(checked);
+                const kept = templateHistory.get(id);
+                if (kept === undefined)
+                    return Promise.resolve(failure('NOT_FOUND', 'the template was not found'));
+                const list = kept.map((entry) => ({
+                    id: entry.id,
+                    revision: entry.revision,
+                    updatedAt: entry.updatedAt,
+                }));
+                return Promise.resolve(success(list));
+            },
+            getRevision(id, revision) {
+                const checked = checkId(id);
+                if (!checked.ok)
+                    return Promise.resolve(checked);
+                const kept = templateHistory.get(id);
+                const found = kept?.find((entry) => entry.revision === revision);
+                if (found === undefined)
+                    return Promise.resolve(failure('NOT_FOUND', 'the revision was not found'));
+                return Promise.resolve(success({ ...found, template: cloneJson(found.template) }));
             },
         },
         components: {
@@ -83,6 +114,7 @@ export function createMemoryStorage(options = {}) {
                         hash: entry.hash,
                         notes: entry.notes,
                         publishedAt: entry.publishedAt,
+                        ...placementOf(entry),
                     })),
                 }))
                     .sort(byName);
@@ -117,6 +149,7 @@ export function createMemoryStorage(options = {}) {
                     hash: checked.value.hash,
                     notes: request.notes,
                     publishedAt: request.publishedAt,
+                    ...placementOf(request),
                     template: cloneJson(checked.value.template),
                 });
                 versions.set(request.version, stored);

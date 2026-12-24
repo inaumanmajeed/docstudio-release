@@ -218,6 +218,32 @@ export function renderNode(env, input, pointer, parentKind, depth) {
             return '';
     }
 }
+function cropCss(value) {
+    if (!isRecord(value))
+        return undefined;
+    const x = finiteWithin(value['x'], 0, 100);
+    const y = finiteWithin(value['y'], 0, 100);
+    const w = finiteWithin(value['w'], 0, 100);
+    const h = finiteWithin(value['h'], 0, 100);
+    if (x === undefined || y === undefined || w === undefined || h === undefined)
+        return undefined;
+    if (w <= 0 || h <= 0 || x + w > 100 || y + h > 100)
+        return undefined;
+    const scaleW = 10000 / w;
+    const scaleH = 10000 / h;
+    const left = (-x * 100) / w;
+    const top = (-y * 100) / h;
+    const wrap = ['position:relative', 'overflow:hidden', 'max-width:100%'];
+    const img = [
+        'position:absolute',
+        'max-width:none',
+        `width:${formatNumber(scaleW)}%`,
+        `height:${formatNumber(scaleH)}%`,
+        `left:${formatNumber(left)}%`,
+        `top:${formatNumber(top)}%`,
+    ];
+    return [wrap.join(';'), img.join(';')];
+}
 function renderImage(env, node, pointer, css, id) {
     const result = imageSource(textOf(node['src']), env.assets, env.maxImageBytes);
     if (!result.ok) {
@@ -225,8 +251,15 @@ function renderImage(env, node, pointer, css, id) {
         return '';
     }
     const fit = oneOf(node['fit'], ['contain', 'cover', 'fill', 'none']);
+    const alt = escapeHtml(textOf(node['alt']));
+    const src = escapeHtml(result.src);
+    const crop = cropCss(node['crop']);
+    if (crop !== undefined) {
+        const [wrap, img] = crop;
+        return `<div ${classAttr(env, 'ds-image-crop', [wrap, ...css])}${id}><img ${classAttr(env, 'ds-image', [img])} src="${src}" alt="${alt}"></div>`;
+    }
     const extra = ['max-width:100%', ...(fit === undefined ? [] : [`object-fit:${fit}`])];
-    return `<img ${classAttr(env, 'ds-image', [...extra, ...css])}${id} src="${escapeHtml(result.src)}" alt="${escapeHtml(textOf(node['alt']))}">`;
+    return `<img ${classAttr(env, 'ds-image', [...extra, ...css])}${id} src="${src}" alt="${alt}">`;
 }
 function renderShape(env, node, css, id) {
     const shape = oneOf(node['shape'], ['rect', 'ellipse', 'line']) ?? 'rect';

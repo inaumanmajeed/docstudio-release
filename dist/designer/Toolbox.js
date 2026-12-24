@@ -1,4 +1,4 @@
-import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
+import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-runtime";
 import { useDraggable } from '@dnd-kit/core';
 import { useDesigner, useEditorState } from './context.js';
 import { uniqueId } from './factory.js';
@@ -16,7 +16,7 @@ function ToolItem(props) {
     });
     const label = typeLabel(ctx.messages, props.type);
     const insert = () => {
-        const where = resolveInsertTarget(state.index, state.selection, ctx.targetRegion);
+        const where = resolveInsertTarget(state.index, state.selection, ctx.targetContainer);
         const result = ctx.editor.execute({
             kind: 'insertType',
             container: where.container,
@@ -35,7 +35,7 @@ function PresetToolItem(props) {
     const ctx = useDesigner();
     const state = useEditorState(ctx.editor);
     const insert = () => {
-        const where = resolveInsertTarget(state.index, state.selection, ctx.targetRegion);
+        const where = resolveInsertTarget(state.index, state.selection, ctx.targetContainer);
         const node = { ...props.node, id: uniqueId(state.index, props.id, new Set()) };
         const result = ctx.editor.execute({
             kind: 'insert',
@@ -58,6 +58,21 @@ const SIGNATURE_PRESET = {
     width: 50,
     height: 20,
 };
+const SPACER_PRESET = {
+    type: 'stack',
+    children: [],
+    height: 24,
+};
+const PAGE_BREAK_PRESET = {
+    type: 'stack',
+    children: [],
+    height: 0,
+    break: { before: true },
+};
+const DATE_STAMP_PRESET = {
+    type: 'text',
+    content: [{ fn: 'format', args: ['date', { path: 'meta.generatedAt' }, 'medium'] }],
+};
 const CONTENT = new Set([
     'text',
     'image',
@@ -68,10 +83,11 @@ const CONTENT = new Set([
     'barcode',
     'fieldList',
     'icon',
+    'checkbox',
 ]);
 const LAYOUT = new Set(['stack', 'row', 'grid', 'fixed', 'section']);
 const DATA = new Set(['table', 'repeater']);
-export function Toolbox() {
+export function Toolbox(props) {
     const ctx = useDesigner();
     const ui = ctx.messages.ui;
     const types = ctx.registry
@@ -87,5 +103,5 @@ export function Toolbox() {
             items: types.filter((type) => !CONTENT.has(type) && !LAYOUT.has(type) && !DATA.has(type)),
         },
     ].filter((category) => category.items.length > 0);
-    return (_jsx("section", { className: "dsd-panel dsd-toolbox", "aria-label": ctx.messages.toolbox, children: _jsx(Group, { title: ctx.messages.toolbox, defaultOpen: true, children: categories.map((category) => (_jsx(Group, { title: category.label, children: _jsxs("div", { className: "dsd-tools", children: [category.items.map((type) => (_jsx(ToolItem, { type: type }, type))), category.label === ui.groupContent ? (_jsx(PresetToolItem, { id: "signature", label: ui.signature, icon: "signature", node: SIGNATURE_PRESET })) : null] }) }, category.label))) }) }));
+    return (_jsx("section", { className: "dsd-panel dsd-toolbox", "aria-label": ctx.messages.toolbox, hidden: props.hidden, children: _jsx(Group, { title: ctx.messages.toolbox, defaultOpen: true, children: categories.map((category) => (_jsx(Group, { title: category.label, children: _jsxs("div", { className: "dsd-tools", children: [category.items.map((type) => (_jsx(ToolItem, { type: type }, type))), category.label === ui.groupContent ? (_jsxs(_Fragment, { children: [_jsx(PresetToolItem, { id: "signature", label: ui.signature, icon: "signature", node: SIGNATURE_PRESET }), _jsx(PresetToolItem, { id: "date-stamp", label: ui.dateStamp, icon: "calendar", node: DATE_STAMP_PRESET })] })) : null, category.label === ui.groupLayout ? (_jsxs(_Fragment, { children: [_jsx(PresetToolItem, { id: "spacer", label: ui.spacer, icon: "spacer", node: SPACER_PRESET }), _jsx(PresetToolItem, { id: "page-break", label: ui.pageBreak, icon: "pageBreak", node: PAGE_BREAK_PRESET })] })) : null] }) }, category.label))) }) }));
 }

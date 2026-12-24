@@ -1,4 +1,4 @@
-import { cloneJson, compareVersions, formatVersion, hashValue, parseVersion, } from '../core/index.js';
+import { cloneJson, compareVersions, formatVersion, hashValue, parseVersion, placementOf, readPlacement, } from '../core/index.js';
 export const COMPONENT_NAME = /^[A-Za-z][A-Za-z0-9_-]{0,63}$/;
 export const MAX_NOTES = 1000;
 export function contentHash(value) {
@@ -64,6 +64,7 @@ export function createMemoryLibrary(initial = []) {
                                 hash: record.hash,
                                 notes: record.notes,
                                 publishedAt: record.publishedAt,
+                                ...placementOf(record),
                             },
                         ];
                 }),
@@ -82,6 +83,9 @@ export function createMemoryLibrary(initial = []) {
             if (store.get(request.name)?.has(request.version) === true) {
                 return { ok: false, reason: `${request.name}@${request.version} is already published` };
             }
+            const placed = readPlacement(request.placement, request.areaHeight);
+            if (placed === undefined)
+                return { ok: false, reason: 'the placement is not valid' };
             const hash = contentHash(request.template);
             if (hash === undefined)
                 return { ok: false, reason: 'the template could not be hashed' };
@@ -92,6 +96,7 @@ export function createMemoryLibrary(initial = []) {
                 hash,
                 notes: request.notes,
                 publishedAt: request.publishedAt,
+                ...placed,
             };
             add(record);
             const stored = store.get(request.name)?.get(request.version);

@@ -155,6 +155,12 @@ export function validateTemplateSemantics(template, options = {}) {
                         addError('ASSET_REJECTED', 'the image source is not an asset identifier or an https address', appendPointer(pointer, 'src'));
                     }
                 }
+                if (node.crop !== undefined) {
+                    const { x, y, w, h } = node.crop;
+                    if (x + w > 100 || y + h > 100) {
+                        addError('CROP_OUT_OF_BOUNDS', 'the crop region extends past the source image bounds', appendPointer(pointer, 'crop'));
+                    }
+                }
                 break;
             case 'divider':
             case 'shape':

@@ -40,6 +40,10 @@ export function printColorCss(box) {
 }
 export const TEMPLATE_INSET_MM = 5.29;
 export const FRAME_CSS = '.ds-frame{width:100%;border-collapse:collapse}.ds-frame>thead{display:table-header-group}.ds-frame>tfoot{display:table-footer-group}.ds-frame>thead>tr>td,.ds-frame>tbody>tr>td,.ds-frame>tfoot>tr>td{padding:0}';
+export function pinnedFooterCss(box) {
+    const [top, , bottom] = box.margins;
+    return `@media screen{.ds-frame{height:${mm(box.height - top - bottom)}}.ds-foot-pin{display:none}}@media print{.ds-foot-pin{position:fixed;left:0;right:0;bottom:0}.ds-foot-space{visibility:hidden}}`;
+}
 const REPLACEMENT_CHARACTER = '\ufffd';
 function cssStringText(text) {
     let escaped = '';

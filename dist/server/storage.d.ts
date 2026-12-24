@@ -1,4 +1,4 @@
-import { type JsonValue } from '../core/index.js';
+import { type JsonValue, type PlacementInfo } from '../core/index.js';
 export declare const STORAGE_ID: RegExp;
 export declare const COMPONENT_NAME: RegExp;
 export declare const ASSET_MIME_TYPES: readonly string[];
@@ -31,8 +31,10 @@ export interface TemplateStore {
     get(id: string): Promise<StorageResult<StoredTemplate>>;
     save(id: string, template: JsonValue, expectedRevision: number): Promise<StorageResult<StoredTemplate>>;
     delete(id: string): Promise<StorageResult<null>>;
+    history?(id: string): Promise<StorageResult<readonly TemplateSummary[]>>;
+    getRevision?(id: string, revision: number): Promise<StorageResult<StoredTemplate>>;
 }
-export interface ComponentVersion {
+export interface ComponentVersion extends PlacementInfo {
     readonly version: string;
     readonly hash: string;
     readonly notes: string;
@@ -46,7 +48,7 @@ export interface StoredComponent extends ComponentVersion {
     readonly name: string;
     readonly template: JsonValue;
 }
-export interface ComponentPublishRequest {
+export interface ComponentPublishRequest extends PlacementInfo {
     readonly name: string;
     readonly version: string;
     readonly template: JsonValue;

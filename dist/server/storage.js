@@ -1,4 +1,4 @@
-import { hashValue, isJsonValue, parseVersion } from '../core/index.js';
+import { hashValue, isJsonValue, parseVersion, readPlacement, } from '../core/index.js';
 import { DEFAULT_MAX_IMAGE_BYTES, matchesMime } from '../render/index.js';
 export const STORAGE_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 export const COMPONENT_NAME = /^[A-Za-z][A-Za-z0-9_-]{0,63}$/;
@@ -65,6 +65,9 @@ export function checkPublish(request, limits) {
         return version;
     if (request.notes.length > limits.maxNotesChars) {
         return failure('INVALID_VALUE', 'the notes are too long');
+    }
+    if (readPlacement(request.placement, request.areaHeight) === undefined) {
+        return failure('INVALID_VALUE', 'the placement is not valid');
     }
     const template = checkTemplate(request.template, limits);
     if (!template.ok)

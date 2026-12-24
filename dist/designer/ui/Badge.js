@@ -9,6 +9,8 @@ export function Badge(props) {
             return (_jsx("span", { className: "dsd-badge dsd-badge-binding", role: "status", children: _jsx("code", { children: props.path }) }));
         case 'diagnostic':
             return (_jsx("span", { className: "dsd-badge dsd-badge-diagnostic", role: "status", "data-severity": props.severity, children: props.label }));
+        case 'preview':
+            return (_jsx("span", { className: "dsd-badge dsd-badge-preview", role: "status", "data-state": props.state, children: props.label }));
         case 'dot':
             return (_jsx("span", { className: "dsd-badge dsd-badge-dot", role: "status", "aria-label": props.label, children: _jsx("span", { "aria-hidden": "true" }) }));
     }

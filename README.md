@@ -1,39 +1,12 @@
 # DocStudio
 
-**Design. Compose. Render.**
+**A TypeScript library for dynamic PDF generation and React PDF template design.**
 
-A declarative visual document composition and rendering engine.
+DocStudio is a JSON-based PDF template engine: applications define reusable document templates as structured JSON, supply their own data, and DocStudio compiles and renders the result to HTML, browser print output or a PDF. It works as a React PDF generator with an optional visual PDF template designer, or as a plain TypeScript PDF library with no UI at all.
 
-DocStudio is a developer-focused document composition platform that combines visual template design, structured document schemas, dynamic data binding, expressions, reusable components, document compilation, layout processing and multi-format rendering. Templates are stored as JSON, arbitrary JSON data is merged into them, and the result is rendered through a shared pipeline to HTML, print output or PDF.
+It is not limited to one kind of document. Invoices, receipts, certificates, forms, labels, statements, clinical reports and any other structured document are expressed as templates, so the same dynamic PDF generation pipeline produces all of them.
 
-It is not exclusively a PDF generator, a hospital reporting tool, a form builder or a React component library. It stays generic and extensible: reports, invoices, receipts, certificates, forms, labels, statements, clinical documents and any other structured document are expressed as templates and extensions.
-
-## Capabilities
-
-- Visual template designer with a paper-sized canvas, toolbox, inspector, layers and undo/redo.
-- Flow layouts (stacks, rows, grids) and fixed-position regions in the same document model.
-- Data binding to arbitrary JSON with repeaters, tables, formatters and a safe declarative expression AST.
-- Reusable, version-pinned composite components and a component registry for host extensions.
-- Draft and immutable published template versions, with migrations between schema versions.
-- HTML/CSS as the canonical output, with server-side Chromium PDF generation and browser print as a fallback.
-- Right-to-left support for Arabic and Urdu alongside English.
-
-## Architecture overview
-
-A template and a data object are compiled by a framework-independent core into a resolved document tree. A renderer turns that tree into HTML and CSS. The designer preview and the PDF output use the same renderer, so what is previewed is what is produced.
-
-The product is published as a single npm package, `docstudio`, with internal modules exposed as subpath exports.
-
-| Entry point          | Responsibility                                                                            |
-| -------------------- | ----------------------------------------------------------------------------------------- |
-| `docstudio/core`     | Template schema, validation, migrations, configuration, binding, expressions, compilation |
-| `docstudio/render`   | Resolved tree to HTML and CSS                                                             |
-| `docstudio/designer` | React visual editor                                                                       |
-| `docstudio/pdf`      | Browser-safe PDF client and browser printing (`printHtml`)                                |
-| `docstudio/server`   | Node-only PDF service built on Playwright and Chromium                                    |
-| `docstudio`          | Lightweight root entry: core, render and `renderDocument`                                 |
-
-## Install
+## Installation
 
 ```bash
 npm install docstudio
@@ -41,37 +14,51 @@ npm install docstudio
 
 Requirements:
 
-- Node 20.19 or later, ESM only.
-- `docstudio/designer` needs `react` and `react-dom` 18 or later and `@dnd-kit/core` 6.3.1 or later (peer dependencies).
-- `docstudio/server` needs `playwright` 1.50 or later and a Chromium installed with `npx playwright install chromium` (peer dependency).
-- The package has one runtime dependency, `@cfworker/json-schema`, and runs no install scripts.
+- Node 20.19 or later. ESM only.
+- `docstudio/designer` (the React PDF template designer) needs `react` and `react-dom` 18 or later, and `@dnd-kit/core` 6.3.1 or later (peer dependencies).
+- `docstudio/server` (server-side PDF generation) needs `playwright` 1.50 or later, with Chromium installed (`npx playwright install chromium`).
+- One runtime dependency, `@cfworker/json-schema`. No install scripts run.
 
-## Quick start
+## Basic usage
+
+A template, application data, and a PDF service are all programmatic PDF generation needs: no file formats to learn, no template language beyond JSON.
 
 ```ts
 import { compile } from 'docstudio/core';
-import { render } from 'docstudio/render';
+import { createPdfService, launchPlaywright } from 'docstudio/server';
 
 const template = {
   schemaVersion: '1.0.0',
-  body: [{ id: 'hello', type: 'text', content: ['Hello ', { path: 'name' }] }],
+  body: [{ id: 'greeting', type: 'text', content: ['Hello ', { path: 'name' }] }],
 };
 
-const compiled = compile({ template, data: { name: 'Ada' } });
-if (compiled.tree === undefined) throw new Error(JSON.stringify(compiled.diagnostics));
-const { html } = render(compiled.tree, { target: 'screen' });
+const data = { name: 'Ada' };
+
+const compiled = compile({ template, data });
+if (compiled.tree === undefined) throw new Error('the template did not compile');
+
+const service = createPdfService({ launchBrowser: () => launchPlaywright() });
+const result = await service.render({ rdt: compiled.tree });
+if (result.ok) {
+  // result.pdf is a Uint8Array containing the generated PDF
+}
+await service.close();
 ```
 
-In one call, with the compile step included:
+Only HTML output, with no PDF step, is one call:
 
 ```ts
 import { renderDocument } from 'docstudio';
 
-const result = renderDocument(template, { name: 'Ada' }, { target: 'print' });
-if (!result.ok) throw new Error(result.diagnostics.map((item) => item.message).join('; '));
+const result = renderDocument(template, data, { target: 'print' });
+if (result.ok) {
+  // result.html is ready to print or embed
+}
 ```
 
-Add the designer with built-in View, Print and Submit actions. They work in the browser and need no server:
+## React and Next.js usage
+
+`docstudio/designer` exports a React PDF template designer, `Designer`, that runs entirely in the browser:
 
 ```tsx
 import { Designer } from 'docstudio/designer';
@@ -79,17 +66,54 @@ import { Designer } from 'docstudio/designer';
 <Designer onSubmit={({ template, data }) => save(template, data)} />;
 ```
 
-To print a rendered document from any browser code, use `printHtml(result.html)` from `docstudio/pdf`.
+In a Next.js app, mount `Designer` in a client component (it uses browser APIs and local state). Producing an actual PDF is a server-side responsibility: `docstudio/server` requires Node and Playwright, so it never runs in the browser bundle. The usual shape is a Next.js API route or server action that calls `createPdfService` (shown above) and a client that requests it with `createPdfClient` from `docstudio/pdf`, or prints the rendered HTML directly with `printHtml` from the same module.
 
-For PDF output, send the compiled tree to a service built with `createPdfService` from `docstudio/server`, or request it from a browser with `createPdfClient` from `docstudio/pdf`. Register the fonts your template uses with the service.
+For a full template list, editor, component library and asset library wired to your own backend, `docstudio/app` provides `DocStudioApp` and a `defineConfig`/CLI pair; see [the CLI usage](#cli-usage) below.
 
-## Documentation
+## CLI usage
 
-The documentation center (UI architecture, user guide, developer docs and a generated API reference) is published at [docstudio.nauman.live](https://docstudio.nauman.live/).
+The package installs one binary, `docstudio`.
 
-## Status
+| Command          | Purpose                                                                                                                                                    | Example              |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
+| `docstudio init` | Writes `docstudio.config.ts` in the current directory, with every `docstudio/app` default documented and ready to edit. Leaves an existing file untouched. | `npx docstudio init` |
 
-Version 0.5.0 carries an in-progress visual modernization of the designer towards a new design system: updated color, typography, spacing and motion tokens, a `Badge` primitive, bundled Inter and JetBrains Mono fonts, a restyled zoom and fit control, a corrected hidden-layer state, a restyled data-binding input, a dedicated editor for `fieldList` items, and toolbox entries for `fieldList`, `icon` and a signature preset. This modernization is not complete; see the release notes for what is still outstanding. The template schema version is 1.1.0. Browser support for the designer is Chromium; Firefox and WebKit are partially tested. See the [releases](https://github.com/inaumanmajeed/docstudio-release/releases) for the full version history.
+`docstudio.config.ts` configures `docstudio/app`'s routes, header, buttons, sidebars and typography; see the comments it generates for the current default for each.
+
+## Feature overview
+
+| Feature                           | What it does                                                                                                          |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| JSON templates                    | Define a reusable PDF report template as plain JSON (`docstudio/core`)                                                |
+| Dynamic data binding              | Populate template fields from application data at render time, with a safe declarative expression language, no `eval` |
+| Text and styled runs              | Format text, including bold, italic and underlined runs within one text node                                          |
+| Tables                            | Structured tables with per-cell, per-row and header formatting                                                        |
+| Repeating content                 | Render repeated rows or sections from a data array, with a configurable empty state                                   |
+| Layout                            | Flow layouts (stacks, rows, grids) and fixed-position regions in the same template                                    |
+| Images                            | Bind image sources to data, with host-controlled asset resolution                                                     |
+| Headers, footers and page regions | Configure running header and footer regions, shown or hidden per page                                                 |
+| Page elements                     | Page numbers, QR codes, barcodes, checkboxes, icons, dividers and watermarks                                          |
+| Right-to-left support             | Arabic and Urdu layout and text direction alongside English                                                           |
+| Reusable components               | Version-pinned composite components with a registry for host extensions                                               |
+| Validation                        | Validate template structure and data against the schema before rendering                                              |
+| Preview                           | Preview a document in the browser or print it, with no server required                                                |
+| PDF rendering                     | Generate PDF output with a Node PDF service built on Chromium (`docstudio/server`)                                    |
+| React PDF template designer       | Visual canvas, toolbox, inspector, layers and undo/redo (`docstudio/designer`)                                        |
+| Ready-made app and CLI            | A template, component and asset library UI wired to your own backend, plus a config CLI (`docstudio/app`)             |
+
+## Latest release and changelog
+
+The current published version is `0.5.0`. See [CHANGELOG.md](https://github.com/inaumanmajeed/docstudio-release/blob/main/CHANGELOG.md) for what changed in each release.
+
+## Detailed documentation
+
+The full getting started guide, covering templates, data binding, React and Next.js integration, the CLI, public API entry points and current limitations, is at [docs/getting-started.md](https://github.com/inaumanmajeed/docstudio-release/blob/main/docs/getting-started.md).
+
+A generated UI architecture, user guide and API reference is published at [docstudio.nauman.live](https://docstudio.nauman.live/).
+
+## Support and contribution
+
+Report issues or ask questions at [github.com/inaumanmajeed/docstudio-release/issues](https://github.com/inaumanmajeed/docstudio-release/issues).
 
 ## License
 

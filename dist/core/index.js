@@ -12,6 +12,7 @@ export { isValidTemplate, validateAgainst, validateTemplateStructure, } from './
 export { EXPRESSION_FUNCTIONS, isFunctionName } from './expr/functions.js';
 export { parseExpression } from './expr/parse.js';
 export { createEvaluator, evaluateExpression, rootScope } from './expr/evaluate.js';
+export { applicationTypography, DEFAULT_TEXT_SIZES, TEXT_SIZE_NAMES, typographyStyle, } from './config/typography.js';
 export { ENGINE_DEFAULTS } from './config/defaults.js';
 export { compileLocks, EMPTY_LOCKS, LOCK_PATTERN } from './config/locks.js';
 export { resolvePageDimensions } from './config/page.js';
@@ -40,5 +41,7 @@ export { resolveSegments, closestName } from './schema-assist/schema.js';
 export { inferDataSchema, mergeSchemas } from './schema-assist/infer.js';
 export { listBindingPaths, resolveSchemaPath } from './schema-assist/paths.js';
 export { checkBindings } from './schema-assist/bindings.js';
+export { bindingIndex } from './schema-assist/binding-index.js';
 export { isRdt } from './rdt/guard.js';
 export { marginsByKind, marginsForKind, matchesRegionShow, PAGE_KINDS, resolveRegionsForPage, tooTallKinds, } from './rdt/regions.js';
+export { DEFAULT_AREA_HEIGHT, isAreaHeight, isComponentPlacement, MAX_AREA_HEIGHT, placementOf, readPlacement, } from './placement.js';

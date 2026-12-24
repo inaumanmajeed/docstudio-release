@@ -24,8 +24,15 @@ export interface BorderSide {
     readonly color?: Color;
     readonly style?: BorderLine;
 }
+export interface BorderCorners {
+    readonly topStart?: number;
+    readonly topEnd?: number;
+    readonly bottomEnd?: number;
+    readonly bottomStart?: number;
+}
 export interface Border extends BorderSide {
     readonly radius?: number;
+    readonly corners?: BorderCorners;
     readonly top?: BorderSide;
     readonly end?: BorderSide;
     readonly bottom?: BorderSide;
@@ -78,6 +85,13 @@ export interface NodeBase {
     readonly width?: SizeSpec;
     readonly height?: SizeSpec;
     readonly break?: BreakSettings;
+    readonly locked?: boolean;
+}
+export interface ImageCrop {
+    readonly x: number;
+    readonly y: number;
+    readonly w: number;
+    readonly h: number;
 }
 export interface StyledRun {
     readonly text: Expr;
@@ -106,6 +120,7 @@ export interface ImageNode extends NodeBase {
     readonly src: Expr;
     readonly alt?: string;
     readonly fit?: 'contain' | 'cover' | 'fill' | 'none';
+    readonly crop?: ImageCrop;
 }
 export interface DividerNode extends NodeBase {
     readonly type: 'divider';
@@ -173,6 +188,7 @@ export interface TableColumn {
     readonly headerStyle?: Style;
 }
 export interface TableCell {
+    readonly id?: string;
     readonly text?: string;
     readonly expr?: Expr;
     readonly span?: number;
@@ -181,10 +197,12 @@ export interface TableCell {
 }
 export type TableFooterCell = TableCell;
 export interface TableBodyRow {
+    readonly id?: string;
     readonly cells: readonly TableCell[];
     readonly style?: Style;
 }
 export interface TableFooterRow {
+    readonly id?: string;
     readonly cells: readonly TableFooterCell[];
     readonly style?: Style;
 }

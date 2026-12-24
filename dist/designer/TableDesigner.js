@@ -1,7 +1,8 @@
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-runtime";
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { isJsonValue } from '../core/index.js';
 import { useDesigner, useEditorState } from './context.js';
+import { contentSizeOf } from './page-bounds.js';
 import { scopeFor } from './data-context.js';
 import { ExpressionEditor } from './ExpressionEditor.js';
 import { isExpr } from './expression-edit.js';
@@ -36,6 +37,31 @@ function isEmptyMode(value) {
 function listOf(value) {
     return Array.isArray(value) ? [...value] : [];
 }
+const TRACKED_KEYS = [
+    'columns',
+    'rows',
+    'footer',
+    'headerStyle',
+    'repeatHeader',
+    'zebra',
+    'rowBreak',
+    'emptyState',
+];
+function snapshot(node) {
+    const result = {
+        columns: undefined,
+        rows: undefined,
+        footer: undefined,
+        headerStyle: undefined,
+        repeatHeader: undefined,
+        zebra: undefined,
+        rowBreak: undefined,
+        emptyState: undefined,
+    };
+    for (const key of TRACKED_KEYS)
+        result[key] = node[key];
+    return result;
+}
 export function TableDesigner(props) {
     const ctx = useDesigner();
     const t = ctx.messages.table;
@@ -51,6 +77,22 @@ export function TableDesigner(props) {
     const rowsScope = scopeFor(ctx.data, state.index, entry.id, 'rows');
     const selected = ctx.columnSelection?.tableId === entry.id ? ctx.columnSelection.columnId : undefined;
     const [aggregates, setAggregates] = useState({});
+    const [baseline, setBaseline] = useState(() => snapshot(entry.node));
+    useEffect(() => {
+        setBaseline(snapshot(entry.node));
+    }, [entry.id]);
+    const changed = TRACKED_KEYS.some((key) => JSON.stringify(entry.node[key]) !== JSON.stringify(baseline[key]));
+    const footerRef = useRef(null);
+    const focusedFooterRow = ctx.tableRowFocus?.tableId === entry.id && ctx.tableRowFocus.kind === 'footer'
+        ? ctx.tableRowFocus.index
+        : undefined;
+    useEffect(() => {
+        if (focusedFooterRow === undefined)
+            return;
+        footerRef.current
+            ?.querySelector(`[data-footer-row="${String(focusedFooterRow)}"]`)
+            ?.scrollIntoView({ block: 'nearest' });
+    }, [focusedFooterRow]);
     const run = (command, coalesce) => {
         const result = ctx.editor.execute(command, coalesce === undefined ? {} : { coalesceKey: coalesce });
         if (!result.ok)
@@ -59,6 +101,19 @@ export function TableDesigner(props) {
     const target = { kind: 'node', id: entry.id };
     const set = (key, value, coalesce) => {
         run({ kind: 'set', target, path: [key], value }, coalesce);
+    };
+    const cancelSession = () => {
+        run({
+            kind: 'batch',
+            label: 'table cancel',
+            commands: TRACKED_KEYS.map((key) => ({
+                kind: 'set',
+                target,
+                path: [key],
+                value: baseline[key],
+            })),
+        });
+        ctx.announce(t.changesCancelled);
     };
     const setColumns = (next, coalesce) => {
         set('columns', [...next], coalesce);
@@ -96,7 +151,7 @@ export function TableDesigner(props) {
             ],
         });
     };
-    return (_jsxs("div", { className: "dsd-table-designer", "data-testid": "table-designer", children: [_jsx(Group, { title: t.quickSetup, children: _jsx(TableSetup, { columnCount: columns.length, rowCount: bodyRows.length, onResize: resize, onTemplate: (template, rowCount, columnCount) => {
+    return (_jsxs("div", { className: "dsd-table-designer", "data-testid": "table-designer", children: [changed ? (_jsxs("div", { className: "dsd-table-session", role: "status", "data-testid": "table-session", children: [_jsx("span", { children: t.sessionChanged }), _jsx("button", { type: "button", className: "dsd-btn", disabled: ctx.readOnly, onClick: cancelSession, children: t.cancelChanges })] })) : null, _jsx(Group, { title: t.quickSetup, children: _jsx(TableSetup, { columnCount: columns.length, rowCount: bodyRows.length, onResize: resize, onTemplate: (template, rowCount, columnCount) => {
                         const patch = applyTemplate(template, { columns, rows: bodyRows }, columnCount, rowCount);
                         run({
                             kind: 'batch',
@@ -135,7 +190,13 @@ export function TableDesigner(props) {
                                     } })), _jsxs("div", { className: "dsd-trio", children: [_jsxs("div", { className: "dsd-field", children: [_jsx("span", { className: "dsd-field-label", children: t.widthMode }), _jsx(Select, { label: `${t.column} ${n} ${t.widthMode}`, value: mode, disabled: ctx.readOnly, options: WIDTH_OPTIONS, onChange: (next) => {
                                                         if (isWidthMode(next))
                                                             setColumn(index, 'width', widthValue(next, width));
-                                                    } })] }), mode === 'auto' ? null : (_jsx(Field, { spec: { key: 'value', kind: 'number', min: 0.1, required: true }, label: `${t.column} ${n} ${t.widthValue}`, value: isJsonObject(width) ? width['value'] : undefined, disabled: ctx.readOnly, onCommit: (value) => {
+                                                    } })] }), mode === 'auto' ? null : (_jsx(Field, { spec: {
+                                                key: 'value',
+                                                kind: 'number',
+                                                min: 0.1,
+                                                max: mode === 'percent' ? 100 : contentSizeOf(state.document).w,
+                                                required: true,
+                                            }, label: `${t.column} ${n} ${t.widthValue}`, ...(mode === 'fixed' ? { unit: 'mm' } : {}), value: isJsonObject(width) ? width['value'] : undefined, disabled: ctx.readOnly, onCommit: (value) => {
                                                 if (isWidthMode(mode) && mode !== 'auto' && typeof value === 'number') {
                                                     setColumn(index, 'width', { mode, value }, `${prefix}:width`);
                                                 }
@@ -195,62 +256,64 @@ export function TableDesigner(props) {
                                     },
                                 ],
                             });
-                        }, children: t.addColumn })] }), _jsxs(Group, { title: t.footer, children: [footer.map((row, r) => {
-                        if (!isJsonObject(row))
-                            return null;
-                        const cells = listOf(row['cells']);
-                        const rn = String(r + 1);
-                        return (_jsxs("fieldset", { className: "dsd-footer-row", "data-footer-row": r, children: [_jsx("legend", { children: `${t.footerRow} ${rn}` }), cells.map((cellValue, c) => {
-                                    if (!isJsonObject(cellValue))
-                                        return null;
-                                    const cn = String(c + 1);
-                                    const label = `${t.footerRow} ${rn} ${t.footerCell} ${cn}`;
-                                    const calculation = cellValue['expr'] !== undefined;
-                                    const key = `${rn}.${cn}`;
-                                    return (_jsxs("div", { className: "dsd-footer-cell", "data-footer-cell": `${String(r)}.${String(c)}`, children: [_jsxs("div", { className: "dsd-field", children: [_jsx("span", { className: "dsd-field-label", children: label }), _jsx(Select, { label: `${label} mode`, value: calculation ? 'calculation' : 'text', disabled: ctx.readOnly, options: [
-                                                            { value: 'text', label: t.cellText },
-                                                            { value: 'calculation', label: t.cellCalculation },
-                                                        ], onChange: (next) => {
-                                                            setFooter(setFooterCell(footer, r, c, next === 'calculation'
-                                                                ? { text: undefined, expr: COUNT_ROWS }
-                                                                : { expr: undefined, text: '' }));
-                                                        } })] }), calculation ? (_jsxs(_Fragment, { children: [_jsx(ExpressionEditor, { label: label, value: isExpr(cellValue['expr']) ? cellValue['expr'] : null, scope: rowsScope, purpose: "text", disabled: ctx.readOnly, onChange: (next) => {
-                                                            if (isJsonValue(next)) {
-                                                                setFooter(setFooterCell(footer, r, c, { expr: next }), `${entry.id}:footer:${key}`);
-                                                            }
-                                                        } }), _jsxs("div", { className: "dsd-field", children: [_jsx("span", { className: "dsd-field-label", children: t.aggregate }), _jsx(Select, { label: `${label} ${t.aggregate}`, value: aggregates[key] ?? 'sum', options: AGGREGATES.map((name) => ({ value: name, label: name })), onChange: (next) => {
-                                                                    setAggregates({ ...aggregates, [key]: next });
-                                                                } })] }), _jsxs("div", { className: "dsd-field", children: [_jsx("span", { className: "dsd-field-label", children: t.ofColumn }), _jsx(Select, { label: `${label} ${t.ofColumn}`, value: "", placeholder: t.applyAggregate, disabled: ctx.readOnly, options: columns.flatMap((col, position) => isJsonObject(col) && typeof col['id'] === 'string'
-                                                                    ? [
-                                                                        {
-                                                                            value: col['id'],
-                                                                            label: `${t.column} ${String(position + 1)}`,
-                                                                        },
-                                                                    ]
-                                                                    : []), onChange: (next) => {
-                                                                    const chosen = columns.find((col) => isJsonObject(col) && col['id'] === next);
-                                                                    const name = aggregates[key] ?? 'sum';
-                                                                    if (chosen === undefined || !isAggregate(name))
-                                                                        return;
-                                                                    const expression = aggregateExpression(name, chosen);
-                                                                    if (isJsonValue(expression)) {
-                                                                        setFooter(setFooterCell(footer, r, c, { expr: expression }));
-                                                                    }
-                                                                } })] })] })) : (_jsx(Field, { spec: { key: 'text', kind: 'text', required: false }, label: `${label} ${t.cellText}`, value: cellValue['text'], disabled: ctx.readOnly, onCommit: (value) => {
-                                                    setFooter(setFooterCell(footer, r, c, { text: value ?? '' }), `${entry.id}:footer:${key}`);
-                                                } })), _jsx(Field, { spec: { key: 'span', kind: 'integer', min: 1, required: false }, label: `${label} ${t.span}`, value: cellValue['span'], disabled: ctx.readOnly, onCommit: (value) => {
-                                                    setFooter(setFooterCell(footer, r, c, { span: value }), `${entry.id}:footer:${key}:span`);
-                                                } }), _jsxs("div", { className: "dsd-field", children: [_jsx("span", { className: "dsd-field-label", children: t.align }), _jsx(Select, { label: `${label} ${t.align}`, value: typeof cellValue['align'] === 'string' ? cellValue['align'] : '', disabled: ctx.readOnly, allowEmpty: true, emptyLabel: t.alignNone, options: ALIGN_OPTIONS, onChange: (next) => {
-                                                            setFooter(setFooterCell(footer, r, c, { align: next === '' ? undefined : next }));
-                                                        } })] }), _jsx("button", { type: "button", className: "dsd-btn", "aria-label": `${t.removeFooterCell} ${rn}.${cn}`, disabled: ctx.readOnly || cells.length <= 1, onClick: () => {
-                                                    setFooter(removeFooterCell(footer, r, c));
-                                                }, children: t.removeFooterCell })] }, c));
-                                }), _jsx("button", { type: "button", className: "dsd-btn", "aria-label": `${t.addFooterCell} ${rn}`, disabled: ctx.readOnly || rowSpan(row) >= columns.length, onClick: () => {
-                                        setFooter(addFooterCell(footer, r, columns.length));
-                                    }, children: t.addFooterCell }), ' ', _jsx("button", { type: "button", className: "dsd-btn", "aria-label": `${t.removeFooterRow} ${rn}`, disabled: ctx.readOnly, onClick: () => {
-                                        setFooter(removeFooterRow(footer, r));
-                                    }, children: t.removeFooterRow })] }, r));
-                    }), _jsx("button", { type: "button", className: "dsd-btn", disabled: ctx.readOnly, onClick: () => {
+                        }, children: t.addColumn })] }), _jsxs(Group, { title: t.footer, children: [_jsx("div", { ref: footerRef, children: footer.map((row, r) => {
+                            if (!isJsonObject(row))
+                                return null;
+                            const cells = listOf(row['cells']);
+                            const rn = String(r + 1);
+                            return (_jsxs("fieldset", { className: "dsd-footer-row", "data-footer-row": r, "data-row-focused": r === focusedFooterRow ? 'true' : undefined, children: [_jsx("legend", { children: `${t.footerRow} ${rn}` }), cells.map((cellValue, c) => {
+                                        if (!isJsonObject(cellValue))
+                                            return null;
+                                        const cn = String(c + 1);
+                                        const label = `${t.footerRow} ${rn} ${t.footerCell} ${cn}`;
+                                        const calculation = cellValue['expr'] !== undefined;
+                                        const key = `${rn}.${cn}`;
+                                        return (_jsxs("div", { className: "dsd-footer-cell", "data-footer-cell": `${String(r)}.${String(c)}`, children: [_jsxs("div", { className: "dsd-field", children: [_jsx("span", { className: "dsd-field-label", children: label }), _jsx(Select, { label: `${label} mode`, value: calculation ? 'calculation' : 'text', disabled: ctx.readOnly, options: [
+                                                                { value: 'text', label: t.cellText },
+                                                                { value: 'calculation', label: t.cellCalculation },
+                                                            ], onChange: (next) => {
+                                                                setFooter(setFooterCell(footer, r, c, next === 'calculation'
+                                                                    ? { text: undefined, expr: COUNT_ROWS }
+                                                                    : { expr: undefined, text: '' }));
+                                                            } })] }), calculation ? (_jsxs(_Fragment, { children: [_jsx(ExpressionEditor, { label: label, value: isExpr(cellValue['expr']) ? cellValue['expr'] : null, scope: rowsScope, purpose: "text", disabled: ctx.readOnly, onChange: (next) => {
+                                                                if (isJsonValue(next)) {
+                                                                    setFooter(setFooterCell(footer, r, c, { expr: next }), `${entry.id}:footer:${key}`);
+                                                                }
+                                                            } }), _jsxs("div", { className: "dsd-field", children: [_jsx("span", { className: "dsd-field-label", children: t.aggregate }), _jsx(Select, { label: `${label} ${t.aggregate}`, value: aggregates[key] ?? 'sum', options: AGGREGATES.map((name) => ({ value: name, label: name })), onChange: (next) => {
+                                                                        setAggregates({ ...aggregates, [key]: next });
+                                                                    } })] }), _jsxs("div", { className: "dsd-field", children: [_jsx("span", { className: "dsd-field-label", children: t.ofColumn }), _jsx(Select, { label: `${label} ${t.ofColumn}`, value: "", placeholder: t.applyAggregate, disabled: ctx.readOnly, options: columns.flatMap((col, position) => isJsonObject(col) && typeof col['id'] === 'string'
+                                                                        ? [
+                                                                            {
+                                                                                value: col['id'],
+                                                                                label: `${t.column} ${String(position + 1)}`,
+                                                                            },
+                                                                        ]
+                                                                        : []), onChange: (next) => {
+                                                                        const chosen = columns.find((col) => isJsonObject(col) && col['id'] === next);
+                                                                        const name = aggregates[key] ?? 'sum';
+                                                                        if (chosen === undefined || !isAggregate(name))
+                                                                            return;
+                                                                        const expression = aggregateExpression(name, chosen);
+                                                                        if (isJsonValue(expression)) {
+                                                                            setFooter(setFooterCell(footer, r, c, { expr: expression }));
+                                                                        }
+                                                                    } })] })] })) : (_jsx(Field, { spec: { key: 'text', kind: 'text', required: false }, label: `${label} ${t.cellText}`, value: cellValue['text'], disabled: ctx.readOnly, onCommit: (value) => {
+                                                        setFooter(setFooterCell(footer, r, c, { text: value ?? '' }), `${entry.id}:footer:${key}`);
+                                                    } })), _jsx(Field, { spec: { key: 'span', kind: 'integer', min: 1, required: false }, label: `${label} ${t.span}`, value: cellValue['span'], disabled: ctx.readOnly, onCommit: (value) => {
+                                                        setFooter(setFooterCell(footer, r, c, { span: value }), `${entry.id}:footer:${key}:span`);
+                                                    } }), _jsxs("div", { className: "dsd-field", children: [_jsx("span", { className: "dsd-field-label", children: t.align }), _jsx(Select, { label: `${label} ${t.align}`, value: typeof cellValue['align'] === 'string' ? cellValue['align'] : '', disabled: ctx.readOnly, allowEmpty: true, emptyLabel: t.alignNone, options: ALIGN_OPTIONS, onChange: (next) => {
+                                                                setFooter(setFooterCell(footer, r, c, {
+                                                                    align: next === '' ? undefined : next,
+                                                                }));
+                                                            } })] }), _jsx("button", { type: "button", className: "dsd-btn", "aria-label": `${t.removeFooterCell} ${rn}.${cn}`, disabled: ctx.readOnly || cells.length <= 1, onClick: () => {
+                                                        setFooter(removeFooterCell(footer, r, c));
+                                                    }, children: t.removeFooterCell })] }, c));
+                                    }), _jsx("button", { type: "button", className: "dsd-btn", "aria-label": `${t.addFooterCell} ${rn}`, disabled: ctx.readOnly || rowSpan(row) >= columns.length, onClick: () => {
+                                            setFooter(addFooterCell(footer, r, columns.length));
+                                        }, children: t.addFooterCell }), ' ', _jsx("button", { type: "button", className: "dsd-btn", "aria-label": `${t.removeFooterRow} ${rn}`, disabled: ctx.readOnly, onClick: () => {
+                                            setFooter(removeFooterRow(footer, r));
+                                        }, children: t.removeFooterRow })] }, r));
+                        }) }), _jsx("button", { type: "button", className: "dsd-btn", disabled: ctx.readOnly, onClick: () => {
                             setFooter(addFooterRow(footer));
                         }, children: t.addFooterRow })] }), _jsxs(Group, { title: t.options, children: [_jsx(SwitchRow, { label: t.repeatHeader, checked: entry.node['repeatHeader'] !== false, disabled: ctx.readOnly, onChange: (checked) => {
                             set('repeatHeader', checked);

@@ -6,7 +6,7 @@ import { finiteWithin, formatNumber, length } from './css-values.js';
 import { escapeHtml, escapeText } from './escape.js';
 import { fontFaceCss, preloadFaces } from './fonts.js';
 import { renderNode } from './nodes.js';
-import { FRAME_CSS, TEMPLATE_BASE_CSS, TEMPLATE_INSET_MM, marginBoxes, pageBoxOf, pageRule, pageRulesByKind, printColorCss, screenCss, } from './page.js';
+import { FRAME_CSS, pinnedFooterCss, TEMPLATE_BASE_CSS, TEMPLATE_INSET_MM, marginBoxes, pageBoxOf, pageRule, pageRulesByKind, printColorCss, screenCss, } from './page.js';
 import { allShowWinners, fallbackMargins, furnitureSources, needsRegionOverlay, oddEvenSelectors, } from './regions.js';
 import { createStyleSheet } from './stylesheet.js';
 const LANG = /^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8}){0,8}$/;
@@ -135,11 +135,12 @@ export function render(rdt, options) {
         const css = renderCss([bodyEnv, headerEnv, subheaderEnv, footerEnv], options, BASE_CSS +
             pageRule(box, 0, 0, boxes) +
             printColorCss(box) +
-            (topHtml !== undefined || footerHtml !== undefined ? FRAME_CSS : ''));
+            (topHtml !== undefined || footerHtml !== undefined ? FRAME_CSS : '') +
+            (footerHtml === undefined ? '' : pinnedFooterCss(box)));
         const bodyWithRegions = inFlowHtml + content;
         const framed = topHtml === undefined && footerHtml === undefined
             ? bodyWithRegions
-            : `<table class="ds-frame">${topHtml === undefined ? '' : `<thead><tr><td>${topHtml}</td></tr></thead>`}<tbody><tr><td>${bodyWithRegions}</td></tr></tbody>${footerHtml === undefined ? '' : `<tfoot><tr><td>${footerHtml}</td></tr></tfoot>`}</table>`;
+            : `<table class="ds-frame">${topHtml === undefined ? '' : `<thead><tr><td>${topHtml}</td></tr></thead>`}<tbody><tr><td>${bodyWithRegions}</td></tr></tbody>${footerHtml === undefined ? '' : `<tfoot><tr><td><div class="ds-foot-space">${footerHtml}</div></td></tr></tfoot>`}</table>${footerHtml === undefined ? '' : `<div class="ds-foot-pin">${footerHtml}</div>`}`;
         return {
             html: documentOf(lang, direction, title, css, framed),
             diagnostics: collector.list(),

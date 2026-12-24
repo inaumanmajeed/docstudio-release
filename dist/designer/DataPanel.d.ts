@@ -1,1 +1,3 @@
-export declare function DataPanel(): React.JSX.Element;
+export declare function DataPanel(props: {
+    readonly hidden?: boolean;
+}): React.JSX.Element;

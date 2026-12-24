@@ -1,5 +1,6 @@
 import type { JSX } from 'react';
 import type { Severity } from '../../core/index.js';
+import type { PreviewState } from '../expression-preview.js';
 export type BadgeProps = {
     readonly variant: 'numeric';
     readonly count: number;
@@ -14,6 +15,10 @@ export type BadgeProps = {
 } | {
     readonly variant: 'diagnostic';
     readonly severity: Severity;
+    readonly label: string;
+} | {
+    readonly variant: 'preview';
+    readonly state: PreviewState;
     readonly label: string;
 } | {
     readonly variant: 'dot';

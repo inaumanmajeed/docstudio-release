@@ -20,6 +20,14 @@ export function PinsPanel() {
     const statuses = pinStatuses(state.document, library);
     const document = state.document;
     const targetOf = (status) => targets[status.ref] ?? status.latest ?? status.version ?? '';
+    const withVersions = (wanted, run) => {
+        const absent = wanted.filter((entry) => library.get(entry.name, entry.version) === undefined);
+        if (library.load === undefined || absent.length === 0) {
+            run();
+            return;
+        }
+        void Promise.all(absent.map(async (entry) => library.load?.(entry.name, entry.version))).then(run);
+    };
     const preview = (status) => {
         const result = previewRepin({
             document,
@@ -46,6 +54,9 @@ export function PinsPanel() {
             ? `${t.applied}: ${status.name}@${targetOf(status)}`
             : `${ctx.messages.refused}: ${result.reason}`);
     };
+    const onTarget = (status, run) => {
+        withVersions([{ name: status.name, version: targetOf(status) }], run);
+    };
     const upgradeAll = () => {
         const next = upgradeAllToLatest(document, library);
         if (next.changed === 0)
@@ -53,7 +64,11 @@ export function PinsPanel() {
         const result = ctx.editor.execute({ kind: 'replaceDocument', document: next.document }, { label: 'pins' });
         ctx.announce(result.ok ? t.applied : `${ctx.messages.refused}: ${result.reason}`);
     };
-    return (_jsxs("div", { role: "group", "aria-label": t.pinsTitle, "data-testid": "pins", children: [_jsx("h3", { children: t.pinsTitle }), statuses.length === 0 ? _jsx("p", { children: t.noPins }) : null, _jsx("button", { type: "button", className: "dsd-btn", disabled: ctx.readOnly || !statuses.some((entry) => entry.newer), onClick: upgradeAll, children: t.upgradeAll }), _jsx("ul", { className: "dsd-pins", children: statuses.map((status) => {
+    return (_jsxs("div", { role: "group", "aria-label": t.pinsTitle, "data-testid": "pins", children: [_jsx("h3", { children: t.pinsTitle }), statuses.length === 0 ? _jsx("p", { children: t.noPins }) : null, _jsx("button", { type: "button", className: "dsd-btn", disabled: ctx.readOnly || !statuses.some((entry) => entry.newer), onClick: () => {
+                    withVersions(statuses.flatMap((status) => status.newer && status.latest !== undefined
+                        ? [{ name: status.name, version: status.latest }]
+                        : []), upgradeAll);
+                }, children: t.upgradeAll }), _jsx("ul", { className: "dsd-pins", children: statuses.map((status) => {
                     const target = targetOf(status);
                     const others = status.versions.filter((version) => version !== status.version);
                     const goingUp = status.version !== undefined &&
@@ -69,11 +84,17 @@ export function PinsPanel() {
                                                     setTargets({ ...targets, [status.ref]: next });
                                                     setShown(undefined);
                                                 } })] }), _jsxs("div", { className: "dsd-pin-actions", children: [_jsx("button", { type: "button", className: "dsd-btn", "aria-label": `${t.previewImpact} ${status.ref}`, onClick: () => {
-                                                    preview(status);
+                                                    onTarget(status, () => {
+                                                        preview(status);
+                                                    });
                                                 }, children: t.previewImpact }), _jsx("button", { type: "button", className: "dsd-btn", "aria-label": `${goingUp ? t.upgrade : t.rollback} ${status.ref}`, disabled: ctx.readOnly || !status.known, onClick: () => {
-                                                    apply(status, false);
+                                                    onTarget(status, () => {
+                                                        apply(status, false);
+                                                    });
                                                 }, children: goingUp ? t.upgrade : t.rollback }), _jsx("button", { type: "button", className: "dsd-btn", "aria-label": `${t.moveAll} ${status.name}`, disabled: ctx.readOnly || !status.known, onClick: () => {
-                                                    apply(status, true);
+                                                    onTarget(status, () => {
+                                                        apply(status, true);
+                                                    });
                                                 }, children: t.moveAll })] })] })), shown?.ref !== status.ref ? null : shown.impact.ok ? (_jsxs("div", { "data-testid": "impact", children: [_jsx("h4", { children: t.impactTitle }), _jsxs("p", { children: [`${t.problemsBefore}: `, _jsx("span", { "data-testid": "impact-before", children: shown.impact.before.length }), ` ${t.problemsAfter}: `, _jsx("span", { "data-testid": "impact-after", children: shown.impact.after.length })] }), _jsx("p", { children: t.newProblems }), _jsx("ul", { "data-testid": "impact-added", children: shown.impact.added.map((entry, position) => (_jsx("li", { children: describe(entry) }, position))) }), _jsx("p", { children: t.resolvedProblems }), _jsx("ul", { "data-testid": "impact-resolved", children: shown.impact.resolved.map((entry, position) => (_jsx("li", { children: describe(entry) }, position))) })] })) : (_jsx("p", { className: "dsd-error", role: "alert", children: `${ctx.messages.refused}: ${shown.impact.reason}` }))] }, status.ref));
                 }) })] }));
 }

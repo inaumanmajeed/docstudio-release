@@ -21,6 +21,7 @@ export declare function screenCss(box: PageBox): string;
 export declare function printColorCss(box: PageBox): string;
 export declare const TEMPLATE_INSET_MM = 5.29;
 export declare const FRAME_CSS = ".ds-frame{width:100%;border-collapse:collapse}.ds-frame>thead{display:table-header-group}.ds-frame>tfoot{display:table-footer-group}.ds-frame>thead>tr>td,.ds-frame>tbody>tr>td,.ds-frame>tfoot>tr>td{padding:0}";
+export declare function pinnedFooterCss(box: PageBox): string;
 export interface PageNumberContent {
     readonly format: string;
     readonly counterStyle: CounterStyle;

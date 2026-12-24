@@ -3,7 +3,9 @@ export { applyOp, applyPatch } from './json-patch.js';
 export { buildIndex } from './model.js';
 export { DEFAULT_NODE_FACTORIES } from './factory.js';
 export { createEditor } from './editor.js';
+export { SubmitConflictError } from './actions.js';
 export { Designer } from './Designer.js';
+export { LENGTH_UNITS } from './units.js';
 export { DEFAULT_MESSAGES } from './messages.js';
 export { buildCanvasHtml } from './canvas-html.js';
 export { BUILTIN_FORMATTER_DESCRIPTORS, FUNCTION_DESCRIPTORS, describeFormatter, } from './descriptors.js';
@@ -11,6 +13,8 @@ export { addArg, defaultCall, isValidExpression, removeArg, replaceAt, setFallba
 export { capSample, createDataContext, pathChoices, scopeFor } from './data-context.js';
 export { previewExpression } from './expression-preview.js';
 export { COMPONENT_NAME, bumpVersion, contentHash, createMemoryLibrary, latestVersion, libraryStore, sortVersions, } from './library.js';
+export { createMemoryAssetLibrary } from './asset-library.js';
+export { createMemoryDocumentHistory } from './document-history.js';
 export { executePublish, planPublish } from './publish-plan.js';
 export { addImport, findDependents, referencesOf, repin, repinAll, rewriteReferences, } from './references.js';
 export { libraryEntries, pinStatuses, previewRepin, upgradeAllToLatest } from './upgrade.js';

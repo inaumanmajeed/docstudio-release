@@ -67,7 +67,8 @@ declare const PATHS: {
     readonly error: "M8 14.5a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM8 5v4M8 11.2v.01";
     readonly minus: "M3 8h10";
     readonly checkCircle: "M8 14.5a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM5 8l2 2 4-4";
-    readonly checkboxBlank: "M3.5 3.5h9v9h-9z";
+    readonly checkbox: "M3.5 3.5h9v9h-9z";
+    readonly more: "M3 8h.01M8 8h.01M13 8h.01";
     readonly chevronLeft: "M10 3.5 5.5 8 10 12.5";
     readonly arrowLeft: "M13 8H3M7 4 3 8l4 4";
     readonly arrowRight: "M3 8h10M9 4l4 4-4 4";
@@ -77,6 +78,12 @@ declare const PATHS: {
     readonly fieldList: "M2.5 4h4M8 4h5.5M2.5 8h4M8 8h5.5M2.5 12h4M8 12h5.5";
     readonly icon: "M8 2l1.8 3.6 4 .6-2.9 2.8.7 4L8 10.9l-3.6 1.9.7-4-2.9-2.8 4-.6z";
     readonly signature: "M2 11c1.5-4 3-6 4.5-6s1.5 4 3 4 2-3 3.5-3 2 3 3 3M2.5 13.5h11";
+    readonly spacer: "M3 3h10M3 13h10M8 5.5v1.5M8 9v1.5";
+    readonly pageBreak: "M4 2h5l3 3v9H4zM3 8h2M8.5 8h2M13 8h1";
+    readonly calendar: "M3 3.5h10v10H3zM3 6.5h10M6 2.5v2M11 2.5v2";
+    readonly lock: "M5 7V5a3 3 0 0 1 6 0v2M4 7h8v6H4z";
+    readonly unlock: "M5 7V5a3 3 0 0 1 6 0M4 7h8v6H4z";
+    readonly crop: "M4 2v9a1 1 0 0 0 1 1h9M2 4h9a1 1 0 0 1 1 1v9";
 };
 export type IconName = keyof typeof PATHS;
 export declare function typeIcon(type: string): IconName;

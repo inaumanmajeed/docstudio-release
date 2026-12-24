@@ -204,6 +204,8 @@ function planDelete(ws, ids) {
         const entry = index.entries.get(id);
         if (entry === undefined)
             return fail(`node ${id} not found`);
+        if (entry.node['locked'] === true)
+            return fail(`node ${id} is locked`);
         entries.push(entry);
     }
     const roots = entries.filter((entry) => !entries.some((other) => other !== entry && isDescendantOrSelf(index, other.id, entry.id)));
@@ -250,6 +252,8 @@ function planDuplicate(ws, id) {
     const entry = ws.index().entries.get(id);
     if (entry === undefined)
         return fail(`node ${id} not found`);
+    if (entry.node['locked'] === true)
+        return fail(`node ${id} is locked`);
     const taken = new Set();
     const copy = renameIds(entry.node, ws.index(), taken);
     const frame = copy['frame'];
@@ -267,6 +271,8 @@ function planMove(ws, id, container, index) {
     const entry = start.entries.get(id);
     if (entry === undefined)
         return fail(`node ${id} not found`);
+    if (entry.node['locked'] === true)
+        return fail(`node ${id} is locked`);
     if (container.kind === 'node' && isDescendantOrSelf(start, id, container.id)) {
         return fail('cannot move a node into itself');
     }
@@ -310,6 +316,9 @@ function planSet(ws, target, path, value) {
             return fail(`node ${target.id} not found`);
         base = entry.pointer;
         const first = path[0] ?? '';
+        if (entry.node['locked'] === true && first !== 'locked') {
+            return fail(`node ${target.id} is locked`);
+        }
         if (PROTECTED_KEYS.has(first) || LIST_KEYS.has(first)) {
             return fail(`property ${first} is edited through structural commands`);
         }
@@ -366,6 +375,8 @@ function planWrap(ws, ids, type, factories) {
         const entry = index.entries.get(id);
         if (entry === undefined)
             return fail(`node ${id} not found`);
+        if (entry.node['locked'] === true)
+            return fail(`node ${id} is locked`);
         entries.push(entry);
     }
     const first = entries[0];
@@ -404,6 +415,8 @@ function planUnwrap(ws, id) {
     const entry = ws.index().entries.get(id);
     if (entry === undefined)
         return fail(`node ${id} not found`);
+    if (entry.node['locked'] === true)
+        return fail(`node ${id} is locked`);
     const children = entry.node['children'];
     if (!Array.isArray(children) || entry.type === 'repeater' || entry.type === 'fixed') {
         return fail('node cannot be unwrapped');

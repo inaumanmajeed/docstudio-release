@@ -75,12 +75,13 @@ export function planPublish(input) {
         },
     };
 }
-export function executePublish(library, plan, template, publishedAt) {
+export function executePublish(library, plan, template, publishedAt, placed = {}) {
     return library.publish({
         name: plan.name,
         version: plan.version,
         template,
         notes: plan.notes,
         publishedAt,
+        ...placed,
     });
 }

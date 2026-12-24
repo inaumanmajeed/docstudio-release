@@ -82,6 +82,7 @@ function renderNode(env, node, ctx, out) {
                 src: env.binder.bindText(env.expression(node.src, `${origin}/src`), ctx.scope).text,
                 ...(node.alt === undefined ? {} : { alt: node.alt }),
                 ...(node.fit === undefined ? {} : { fit: node.fit }),
+                ...(node.crop === undefined ? {} : { crop: node.crop }),
             });
             return;
         case 'divider': {

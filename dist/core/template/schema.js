@@ -62,6 +62,7 @@ const nodeProperties = (type, own) => ({
     width: ref('size'),
     height: ref('size'),
     break: ref('breakSettings'),
+    locked: boolean,
     ...own,
 });
 const nodeDef = (type, own, required = []) => closed(nodeProperties(type, own), ['id', 'type', ...required]);
@@ -72,6 +73,7 @@ const NODE_DEFINITIONS = {
         src: ref('expr'),
         alt: string({ maxLength: 1024 }),
         fit: choice('contain', 'cover', 'fill', 'none'),
+        crop: ref('crop'),
     }, ['src']),
     divider: nodeDef('divider', {
         thickness: number({ minimum: 0, maximum: 100 }),
@@ -120,12 +122,16 @@ const NODE_DEFINITIONS = {
         source: ref('expr'),
         columns: arrayOf(ref('tableColumn'), { minItems: 1, maxItems: 200 }),
         headerStyle: ref('style'),
-        rows: arrayOf(closed({ cells: arrayOf(ref('tableCell'), { maxItems: 200 }), style: ref('style') }, [
-            'cells',
-        ]), { maxItems: 1000 }),
-        footer: arrayOf(closed({ cells: arrayOf(ref('tableCell'), { maxItems: 200 }), style: ref('style') }, [
-            'cells',
-        ]), {
+        rows: arrayOf(closed({
+            id: string({ pattern: IDENTIFIER }),
+            cells: arrayOf(ref('tableCell'), { maxItems: 200 }),
+            style: ref('style'),
+        }, ['cells']), { maxItems: 1000 }),
+        footer: arrayOf(closed({
+            id: string({ pattern: IDENTIFIER }),
+            cells: arrayOf(ref('tableCell'), { maxItems: 200 }),
+            style: ref('style'),
+        }, ['cells']), {
             maxItems: 100,
         }),
         repeatHeader: boolean,
@@ -246,6 +252,12 @@ const STYLE = closed({
         color: colorValue,
         style: choice('solid', 'dashed', 'dotted', 'none'),
         radius: number({ minimum: 0, maximum: 1000 }),
+        corners: closed({
+            topStart: number({ minimum: 0, maximum: 1000 }),
+            topEnd: number({ minimum: 0, maximum: 1000 }),
+            bottomEnd: number({ minimum: 0, maximum: 1000 }),
+            bottomStart: number({ minimum: 0, maximum: 1000 }),
+        }),
         top: ref('borderLine'),
         end: ref('borderLine'),
         bottom: ref('borderLine'),
@@ -296,6 +308,12 @@ const DEFINITIONS = {
         after: boolean,
         inside: choice('auto', 'avoid'),
     }),
+    crop: closed({
+        x: number({ minimum: 0, maximum: 100 }),
+        y: number({ minimum: 0, maximum: 100 }),
+        w: number({ exclusiveMinimum: 0, maximum: 100 }),
+        h: number({ exclusiveMinimum: 0, maximum: 100 }),
+    }, ['x', 'y', 'w', 'h']),
     tokens: {
         type: 'object',
         additionalProperties: { anyOf: [string({ maxLength: 1024 }), number()] },
@@ -319,6 +337,7 @@ const DEFINITIONS = {
         headerStyle: ref('style'),
     }, ['id', 'header']),
     tableCell: closed({
+        id: string({ pattern: IDENTIFIER }),
         text: string({ maxLength: 1024 }),
         expr: ref('expr'),
         span: integer({ minimum: 1, maximum: 200 }),

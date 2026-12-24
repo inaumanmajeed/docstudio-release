@@ -1,6 +1,6 @@
 {
   "name": "docstudio",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "A declarative visual document composition and rendering engine",
   "license": "MIT",
   "author": "Nauman Majeed",
@@ -38,6 +38,9 @@
   ],
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
+  "bin": {
+    "docstudio": "./dist/cli/index.js"
+  },
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -54,6 +57,10 @@
     "./designer": {
       "types": "./dist/designer/index.d.ts",
       "default": "./dist/designer/index.js"
+    },
+    "./app": {
+      "types": "./dist/app/index.d.ts",
+      "default": "./dist/app/index.js"
     },
     "./pdf": {
       "types": "./dist/pdf/index.d.ts",

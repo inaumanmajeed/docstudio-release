@@ -9,6 +9,7 @@ const COMMON_KEYS = new Set([
     'when',
     'frame',
     'break',
+    'locked',
     'children',
     'empty',
     'slots',
@@ -16,6 +17,7 @@ const COMMON_KEYS = new Set([
     'props',
     'ref',
 ]);
+const IMAGE_SKIP_KEYS = new Set([...COMMON_KEYS, 'crop']);
 function defs() {
     const value = TEMPLATE_SCHEMA.$defs;
     return isPlainObject(value) ? value : {};
@@ -92,7 +94,7 @@ export function nodeFields(type) {
     const definition = defs()[`node_${type}`];
     if (!isPlainObject(definition))
         return [];
-    return fieldsOf(definition, COMMON_KEYS);
+    return fieldsOf(definition, type === 'image' ? IMAGE_SKIP_KEYS : COMMON_KEYS);
 }
 export function styleFields() {
     const style = defs()['style'];
@@ -145,9 +147,12 @@ export function parseFieldValue(field, input) {
             if (/^(auto|[0-9]+(\.[0-9]+)?%)$/.test(trimmed))
                 return { ok: true, value: trimmed };
             const value = Number(trimmed);
+            if (field.max !== undefined && value > field.max) {
+                return { ok: false, message: `maximum is ${String(field.max)}` };
+            }
             return Number.isFinite(value) && value >= 0 && value <= 10000
                 ? { ok: true, value }
-                : { ok: false, message: 'enter millimetres, a percentage or auto' };
+                : { ok: false, message: 'enter a length, a percentage or auto' };
         }
         case 'json': {
             try {

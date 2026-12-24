@@ -36,9 +36,7 @@ export function Select(props) {
         ]
         : props.options;
     const selected = rows.find((row) => row.value === props.value);
-    const shown = selected !== undefined && !(props.value === '' && props.allowEmpty === true)
-        ? selected.label
-        : undefined;
+    const shown = selected !== undefined ? selected.label : undefined;
     const root = () => trigger.current?.closest('.dsd-root') ?? document.body;
     const show = () => {
         if (props.disabled === true)

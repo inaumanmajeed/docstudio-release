@@ -16,6 +16,15 @@ export function Section(props) {
             props.toggle(props.id);
         }, children: props.children }));
 }
+export function TabGroup(props) {
+    return (_jsx("div", { className: props.className ?? 'dsd-insp-tabs', role: "tablist", ...(props.label === undefined ? {} : { 'aria-label': props.label }), children: props.tabs.map((item) => (_jsx("button", { type: "button", role: "tab", className: "dsd-tab", "aria-selected": props.tab === item.id, onClick: () => {
+                props.setTab(item.id);
+            }, children: item.label }, item.id))) }));
+}
+export function useTab(initial) {
+    const [tab, setTab] = useState(initial);
+    return [tab, setTab];
+}
 export function useSections() {
     const [intent, setIntent] = useState(new Map());
     const rendered = [];

@@ -1,7 +1,10 @@
-import { type DataSchema, type MigrationRegistry, type FormatterRegistry, type JsonValue, type Registry } from '../core/index.js';
+import { type DataSchema, type MigrationRegistry, type FormatterRegistry, type JsonValue, type Registry, type Typography } from '../core/index.js';
+import type { PlacementInfo } from '../core/index.js';
 import type { RenderTarget } from '../render/index.js';
 import { type MigrationOutcome } from './migration.js';
 import type { ComponentLibrary, PublishedComponent } from './library.js';
+import type { AssetLibrary } from './asset-library.js';
+import type { DocumentHistory } from './document-history.js';
 import type { Catalog } from './references.js';
 import type { FormatterDescriptor } from './descriptors.js';
 import { type Editor } from './editor.js';
@@ -9,6 +12,9 @@ import { type NodeDefaults } from './factory.js';
 import { type Messages } from './messages.js';
 import type { Patch } from './json-patch.js';
 import type { ActionHandlers } from './actions.js';
+export interface PublishDefaults extends PlacementInfo {
+    readonly name?: string;
+}
 export interface DesignerProps extends ActionHandlers {
     readonly editor?: Editor;
     readonly defaultTemplate?: unknown;
@@ -29,11 +35,19 @@ export interface DesignerProps extends ActionHandlers {
     readonly initialFit?: 'width' | 'page';
     readonly target?: RenderTarget;
     readonly library?: ComponentLibrary;
+    readonly assets?: AssetLibrary;
+    readonly history?: DocumentHistory;
+    readonly draftKey?: string;
     readonly catalog?: Catalog;
     readonly migrations?: MigrationRegistry;
     readonly mode?: 'template' | 'component';
     readonly sampleProps?: JsonValue;
     readonly migration?: MigrationOutcome;
     readonly onPublish?: (published: PublishedComponent) => void;
+    readonly publishDefaults?: PublishDefaults;
+    readonly maxOpenSections?: number;
+    readonly unit?: LengthUnit;
+    readonly typography?: Typography;
 }
+import { type LengthUnit } from './units.js';
 export declare function Designer(props: DesignerProps): React.JSX.Element;

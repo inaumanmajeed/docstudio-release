@@ -1,4 +1,5 @@
 import { type Diagnostic, type JsonValue, type Registry } from '../core/index.js';
+import type { PlacementInfo } from '../core/index.js';
 import { type Bump, type ComponentLibrary, type PublishOutcome } from './library.js';
 export interface PublishInput {
     readonly library: ComponentLibrary;
@@ -26,4 +27,4 @@ export type PlanResult = {
     readonly diagnostics: readonly Diagnostic[];
 };
 export declare function planPublish(input: PublishInput): PlanResult;
-export declare function executePublish(library: ComponentLibrary, plan: PublishPlan, template: JsonValue, publishedAt: string): PublishOutcome;
+export declare function executePublish(library: ComponentLibrary, plan: PublishPlan, template: JsonValue, publishedAt: string, placed?: PlacementInfo): PublishOutcome;

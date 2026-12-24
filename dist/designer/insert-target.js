@@ -8,9 +8,25 @@ export function insertTarget(index, selectedId) {
     }
     return { container: entry.container, index: entry.index + 1 };
 }
-export function resolveInsertTarget(index, selection, region) {
-    if (region !== undefined && selection.length === 0) {
-        return { container: { kind: region }, index: undefined };
+export function resolveInsertTarget(index, selection, target) {
+    if (target !== undefined && selection.length === 0) {
+        return { container: target, index: undefined };
     }
     return insertTarget(index, selection[0]);
+}
+function inPageArea(index, container) {
+    if (container.kind === 'header' || container.kind === 'footer')
+        return true;
+    if (container.kind === 'body')
+        return false;
+    return index.entries.get(container.id)?.pointer.startsWith('/page/') === true;
+}
+export function placedTarget(placement, index, requested) {
+    if (placement === 'header' || placement === 'footer') {
+        return { container: { kind: placement }, index: undefined };
+    }
+    if (placement === 'body' && inPageArea(index, requested.container)) {
+        return { container: { kind: 'body' }, index: undefined };
+    }
+    return requested;
 }

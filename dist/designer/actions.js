@@ -1,3 +1,6 @@
+export class SubmitConflictError extends Error {
+    name = 'SubmitConflictError';
+}
 function optionOf(actions, name) {
     const option = actions?.[name];
     if (option === false)

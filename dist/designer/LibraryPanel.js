@@ -3,7 +3,9 @@ import { EmptyState, Group } from './ui/primitives.js';
 import { useMemo, useState } from 'react';
 import { useDesigner, useEditorState } from './context.js';
 import { importsOf, planInstance, propNames } from './component-info.js';
-import { resolveInsertTarget } from './insert-target.js';
+import { DEFAULT_AREA_HEIGHT, isAreaHeight, isComponentPlacement, } from '../core/index.js';
+import { areaHeightCommands } from './area-height.js';
+import { placedTarget, resolveInsertTarget } from './insert-target.js';
 import { COMPONENT_NAME, latestVersion, sortVersions, } from './library.js';
 import { PinsPanel } from './PinsPanel.js';
 import { executePublish, planPublish } from './publish-plan.js';
@@ -31,7 +33,7 @@ export function LibraryPanel(props) {
     const [revision, setRevision] = useState(0);
     const [query, setQuery] = useState('');
     const [chosen, setChosen] = useState({});
-    const [name, setName] = useState('');
+    const [name, setName] = useState(props.defaultName ?? '');
     const [bump, setBump] = useState('minor');
     const [notes, setNotes] = useState('');
     const [plan, setPlan] = useState(undefined);
@@ -41,17 +43,34 @@ export function LibraryPanel(props) {
     const shown = summaries.filter((entry) => needle === '' || entry.name.toLowerCase().includes(needle));
     const canPublish = ctx.mode === 'component' && !ctx.readOnly;
     const hasPins = library !== undefined && pinStatuses(state.document, library).length > 0;
+    const placement = ctx.publishPlacement.placement ?? 'body';
+    const choosePlacement = (next, areaHeight) => {
+        ctx.setPublishPlacement(next === 'body'
+            ? { placement: next }
+            : { placement: next, areaHeight: areaHeight ?? DEFAULT_AREA_HEIGHT });
+    };
     const dependentsOf = (ref) => library === undefined
         ? []
         : findDependents({ entries: () => [...libraryEntries(library), ...(ctx.catalog?.entries() ?? [])] }, ref);
     const insert = (componentName, version) => {
+        if (library === undefined)
+            return;
+        if (library.get(componentName, version) !== undefined || library.load === undefined) {
+            place(componentName, version);
+            return;
+        }
+        void library.load(componentName, version).then(() => {
+            place(componentName, version);
+        });
+    };
+    const place = (componentName, version) => {
         const record = library?.get(componentName, version);
         if (record === undefined)
             return;
         const ref = `${componentName}@${version}`;
         const current = ctx.editor.getState();
         const planned = planInstance(current.document, current.index, ref, propNames(record.template));
-        const where = resolveInsertTarget(current.index, current.selection, ctx.targetRegion);
+        const where = placedTarget(record.placement, current.index, resolveInsertTarget(current.index, current.selection, ctx.targetContainer));
         const imports = importsOf(planned.document);
         const importsChanged = JSON.stringify(imports) !== JSON.stringify(importsOf(current.document));
         const result = ctx.editor.execute({
@@ -74,6 +93,7 @@ export function LibraryPanel(props) {
                     ...(where.index === undefined ? {} : { index: where.index }),
                     node: planned.node,
                 },
+                ...areaHeightCommands(current.document, record),
             ],
         });
         ctx.announce(result.ok ? `${ctx.messages.inserted}: ${ref}` : `${ctx.messages.refused}: ${result.reason}`);
@@ -105,7 +125,7 @@ export function LibraryPanel(props) {
         const checked = check();
         if (checked === undefined || !checked.ok)
             return;
-        const result = executePublish(library, checked.plan, state.document, new Date().toISOString());
+        const result = executePublish(library, checked.plan, state.document, new Date().toISOString(), ctx.publishPlacement);
         if (!result.ok) {
             setOutcome(`${ctx.messages.refused}: ${result.reason}`);
             return;
@@ -136,8 +156,21 @@ export function LibraryPanel(props) {
                                         setPlan(undefined);
                                     } })] }), summaries.length === 0 || !canPublish ? null : (_jsxs("div", { className: "dsd-suggest", role: "group", "aria-label": t.newVersionOf, children: [_jsx("span", { className: "dsd-muted", children: t.newVersionOf }), summaries.map((entry) => (_jsx("button", { type: "button", className: "dsd-btn dsd-chip-btn", onClick: () => {
                                         setName(entry.name);
+                                        const last = library?.get(entry.name, latestVersion(entry) ?? '');
+                                        choosePlacement(last?.placement ?? 'body', last?.areaHeight);
                                         setPlan(undefined);
-                                    }, children: entry.name }, entry.name)))] })), _jsxs("label", { children: [t.bump, _jsx(Select, { label: t.bump, value: bump, disabled: !canPublish, options: [
+                                    }, children: entry.name }, entry.name)))] })), _jsxs("label", { children: [t.placement, _jsx(Select, { label: t.placement, value: placement, disabled: !canPublish, options: [
+                                        { value: 'body', label: t.placeBody },
+                                        { value: 'header', label: t.placeHeader },
+                                        { value: 'footer', label: t.placeFooter },
+                                    ], onChange: (next) => {
+                                        if (isComponentPlacement(next))
+                                            choosePlacement(next);
+                                    } })] }), placement === 'body' ? null : (_jsxs("label", { children: [t.areaHeight, _jsx("input", { type: "number", min: 1, "aria-label": t.areaHeight, defaultValue: ctx.publishPlacement.areaHeight, disabled: !canPublish, onChange: (event) => {
+                                        const next = event.target.valueAsNumber;
+                                        if (isAreaHeight(next))
+                                            choosePlacement(placement, next);
+                                    } }, placement)] })), _jsxs("label", { children: [t.bump, _jsx(Select, { label: t.bump, value: bump, disabled: !canPublish, options: [
                                         { value: 'major', label: t.major },
                                         { value: 'minor', label: t.minor },
                                         { value: 'patch', label: t.patch },
@@ -150,5 +183,5 @@ export function LibraryPanel(props) {
                                         setPlan(undefined);
                                     } })] }), _jsxs("div", { className: "dsd-btnrow", children: [_jsx("button", { type: "button", className: "dsd-btn", disabled: !canPublish, onClick: () => {
                                         check();
-                                    }, children: t.check }), _jsx("button", { type: "button", className: "dsd-btn dsd-primary", disabled: !canPublish || name === '', onClick: publish, children: t.publishAction })] }), plan === undefined ? null : plan.ok ? (_jsxs("dl", { "data-testid": "publish-plan", children: [_jsx("dt", { children: t.nextVersion }), _jsx("dd", { "data-testid": "plan-version", children: plan.plan.version }), _jsx("dt", { children: t.previousVersion }), _jsx("dd", { "data-testid": "plan-previous", children: plan.plan.previous ?? t.none }), _jsx("dt", { children: t.hash }), _jsx("dd", { "data-testid": "plan-hash", children: shortHash(plan.plan.hash) }), plan.plan.bump === 'major' && plan.plan.previous !== undefined ? (_jsxs(_Fragment, { children: [_jsx("dt", { children: t.majorWarning }), _jsx("dd", { "data-testid": "plan-dependents", children: String(dependentsOf(`${plan.plan.name}@${plan.plan.previous}`).length) })] })) : null, _jsx("dt", { children: t.dependencies }), _jsx("dd", { "data-testid": "plan-dependencies", children: plan.plan.dependencies.length === 0 ? t.none : plan.plan.dependencies.join(', ') })] })) : (_jsxs("div", { className: "dsd-error", role: "alert", "data-testid": "publish-refusal", children: [`${ctx.messages.refused}: ${plan.reason}`, plan.diagnostics.length > 0 ? (_jsx("ul", { children: plan.diagnostics.map((entry, position) => (_jsx("li", { children: `${entry.code} ${entry.path}` }, position))) })) : null] })), outcome === undefined ? null : (_jsx("p", { role: "status", "data-testid": "publish-outcome", children: outcome }))] }) })) : null] }));
+                                    }, children: t.check }), _jsx("button", { type: "button", className: "dsd-btn dsd-primary", disabled: !canPublish || name === '', onClick: publish, children: t.publishAction })] }), plan === undefined ? null : plan.ok ? (_jsxs("dl", { "data-testid": "publish-plan", children: [_jsx("dt", { children: t.nextVersion }), _jsx("dd", { "data-testid": "plan-version", children: plan.plan.version }), _jsx("dt", { children: t.previousVersion }), _jsx("dd", { "data-testid": "plan-previous", children: plan.plan.previous ?? t.none }), _jsx("dt", { children: t.hash }), _jsx("dd", { "data-testid": "plan-hash", children: shortHash(plan.plan.hash) }), plan.plan.bump === 'major' && plan.plan.previous !== undefined ? (_jsxs(_Fragment, { children: [_jsx("dt", { children: t.majorWarning }), _jsx("dd", { "data-testid": "plan-dependents", children: String(dependentsOf(`${plan.plan.name}@${plan.plan.previous}`).length) })] })) : null, _jsx("dt", { children: t.dependencies }), _jsx("dd", { "data-testid": "plan-dependencies", children: plan.plan.dependencies.length === 0 ? t.none : plan.plan.dependencies.join(', ') })] })) : (_jsxs("div", { className: "dsd-error", role: "alert", "data-testid": "publish-refusal", children: [`${ctx.messages.refused}: ${plan.reason}`, plan.diagnostics.length > 0 ? (_jsxs(_Fragment, { children: [_jsx("ul", { children: plan.diagnostics.map((entry, position) => (_jsx("li", { children: `${entry.code} ${entry.path}` }, position))) }), _jsx("button", { type: "button", className: "dsd-btn", "data-testid": "publish-goto-diagnostics", onClick: ctx.goToDiagnostics, children: t.viewInDiagnostics })] })) : null] })), outcome === undefined ? null : (_jsx("p", { role: "status", "data-testid": "publish-outcome", children: outcome }))] }) })) : null] }));
 }

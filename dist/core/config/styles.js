@@ -81,6 +81,16 @@ function finiteNumber(value) {
     return value !== undefined && Number.isFinite(value) ? value : undefined;
 }
 const BORDER_SIDES = ['top', 'end', 'bottom', 'start'];
+const BORDER_CORNERS = ['topStart', 'topEnd', 'bottomEnd', 'bottomStart'];
+function cornersOf(value) {
+    const corners = {};
+    for (const corner of BORDER_CORNERS) {
+        const size = value[corner] === undefined ? undefined : finiteNumber(value[corner]);
+        if (size !== undefined)
+            corners[corner] = size;
+    }
+    return corners;
+}
 export function resolveBorderLine(value, ctx, pointer) {
     const line = borderLineAt(value, ctx, pointer, () => true);
     return Object.keys(line).length > 0 ? line : undefined;
@@ -163,6 +173,11 @@ export function resolveStyleLayer(layer, ctx, pointer) {
             if (value !== undefined)
                 border.radius = value;
         }
+        if (layer.border.corners !== undefined && sub('corners')) {
+            const corners = cornersOf(layer.border.corners);
+            if (Object.keys(corners).length > 0)
+                border.corners = corners;
+        }
         for (const side of BORDER_SIDES) {
             const value = layer.border[side];
             if (value === undefined || !sub(side))
@@ -200,6 +215,9 @@ export function mergeResolved(base, overlay) {
             if (under !== undefined && over !== undefined)
                 border[side] = { ...under, ...over };
         }
+        if (base.border.corners !== undefined && overlay.border.corners !== undefined) {
+            border.corners = { ...base.border.corners, ...overlay.border.corners };
+        }
         merged.border = border;
     }
     return merged;
@@ -212,6 +230,7 @@ export function freezeStyle(style) {
     if (style.border !== undefined) {
         for (const side of BORDER_SIDES)
             Object.freeze(style.border[side]);
+        Object.freeze(style.border.corners);
         Object.freeze(style.border);
     }
     return Object.freeze(style);

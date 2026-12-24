@@ -1,5 +1,5 @@
 import type { LockSet } from './locks.js';
-import type { PageSize, Style, TemplateConfig } from '../template/types.js';
+import type { PageSize, Style, TemplateConfig, BorderCorners } from '../template/types.js';
 export type TokenMap = Readonly<Record<string, string | number>>;
 export type SpacingBox = readonly [number, number, number, number];
 export interface ResolvedBorderSide {
@@ -9,6 +9,7 @@ export interface ResolvedBorderSide {
 }
 export interface ResolvedBorder extends ResolvedBorderSide {
     readonly radius?: number;
+    readonly corners?: BorderCorners;
     readonly top?: ResolvedBorderSide;
     readonly end?: ResolvedBorderSide;
     readonly bottom?: ResolvedBorderSide;
